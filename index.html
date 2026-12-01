@@ -251,6 +251,20 @@ aside#side{display:flex;flex-direction:column;gap:10px;min-width:0}
 
 
 
+
+/* ===== Cuenta y ligas ===== */
+.acct{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);font-size:13.5px}
+.acct img{width:32px;height:32px;border-radius:50%;border:2px solid #1d1a14}.acct span{flex:1;min-width:180px}
+.sheet.liga{max-width:820px}.lgname input{font:inherit;font-size:16px;padding:6px 8px;border:1.5px solid #1d1a14;border-radius:6px;margin:4px 0 8px;width:100%;box-sizing:border-box}
+.lgrev{display:grid;gap:2px;margin-bottom:10px;font-size:13px}
+.lgtab{width:100%;border-collapse:collapse;margin:6px 0 14px;font-size:14.5px}.lgtab th{text-align:left;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#6b5a3a;border-bottom:2px solid #1d1a14;padding:4px 6px}
+.lgtab td{padding:6px;border-bottom:1px solid var(--line)}.lgtab tr.me td{background:rgba(230,181,44,.16)}.lgtab .lgn{display:flex;align-items:center;gap:8px}
+.lgini{display:inline-grid;place-items:center;background:#1d1a14;color:#ffd75e;font-weight:700;font-size:13px}.lgph,.lgtab .hav,.lgmesa .hav{width:28px;height:28px;border-radius:50%;flex:none}.lgbot{font-size:18px}
+.lgfecha{margin:10px 0}.lgfecha h4{margin:0 0 6px;font-family:'IM Fell English SC',Georgia,serif;font-size:18px}
+.lgmesa{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--paper);margin:5px 0}.lgmesa.mine{border-color:#a3261a}
+.lgm{font-weight:700;font-size:13px;min-width:56px}.lgps{display:flex;flex-wrap:wrap;gap:8px;flex:1}.lgp{display:inline-flex;align-items:center;gap:5px;font-size:13.5px}.lgst{font-size:13px;color:#5a4a2a}
+.lghero{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}.lghero .hsel{padding:2px;border-radius:50%}.lghero .hsel.on{box-shadow:0 0 0 3px #e6b52c}
+.lgchamp{display:flex;align-items:center;gap:12px;margin:12px 0;padding:12px;border-radius:10px;background:linear-gradient(115deg,#1d1a14,#3a2a10);color:#f6e3b0}.lgchamp .hav,.lgchamp img{width:52px;height:52px}.lgchamp small{display:block;letter-spacing:.2em;text-transform:uppercase;font-size:11px;color:#ffd75e}.lgchamp b{font-size:20px}
 /* ===== En línea ===== */
 .olcta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border-radius:10px;border:2px solid #1d1a14;background:linear-gradient(115deg,rgba(31,95,168,.12),transparent 70%)}
 .olcta b{font-family:'IM Fell English SC',Georgia,serif;font-size:19px}.olcta span{flex:1;min-width:180px;font-size:13.5px}
@@ -1084,7 +1098,7 @@ function occupy(m) {
 }
 function destroyed(q) {
   const me = G.cur;
-  G.P[q].alive = false; hrec({ k: 'el', q, inh: G.P[q].cards.length });
+  G.P[q].alive = false; (G.elim = G.elim || []).push(q); hrec({ k: 'el', q, inh: G.P[q].cards.length });
   const got = G.P[q].cards.length;
   G.P[me].cards.push(...G.P[q].cards); G.P[q].cards = [];
   lg(nm(q) + ' fue destruido por ' + nm(me) + (got ? ', que hereda ' + got + ' tarjeta' + (got > 1 ? 's' : '') + '.' : '.'));
@@ -2008,6 +2022,19 @@ function botFireMis(lvl) {
   return !!fireMis(best[0], best[1]);
 }
 
+
+/* Posiciones finales (para la liga): ganador primero, después los vivos por países y ejércitos, al final los eliminados (el último en caer, mejor) */
+function standings() {
+  const n = G.P.length, out = [];
+  if (G.winner !== null && G.winner >= 0) out.push(G.winner);
+  const alive = G.P.filter(p => p.alive && p.i !== G.winner).map(p => p.i)
+    .sort((a, b) => (cnt(b) - cnt(a)) || (G.arm.reduce((s, x, c) => s + (G.own[c] === b ? x : 0), 0) - G.arm.reduce((s, x, c) => s + (G.own[c] === a ? x : 0), 0)));
+  out.push(...alive);
+  const el = (G.elim || []).slice().reverse().filter(i => !out.includes(i));
+  out.push(...el);
+  for (let i = 0; i < n; i++) if (!out.includes(i)) out.push(i);
+  return out;
+}
 //#ENGINE-END
 
 //#GEO-START
@@ -2229,7 +2256,7 @@ function animMis(m) {
 }
 const pn = i => '<span class="pn"><i style="background:' + COLS[G.P[i].col].h + '"></i>' + esc(G.P[i].name) + '</span>';
 
-function save() { if (NET.on) return; try { if (G) localStorage.setItem(SAVEKEY, JSON.stringify(G)); } catch (e) { } }
+function save() { if (NET.on) return; if (typeof cloudPushSave === 'function') cloudPushSave(); try { if (G) localStorage.setItem(SAVEKEY, JSON.stringify(G)); } catch (e) { } }
 function loadSave() { try { const s = localStorage.getItem(SAVEKEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function clearSave() { try { localStorage.removeItem(SAVEKEY); } catch (e) { } }
 
@@ -2266,7 +2293,8 @@ function renderSetup() {
     <p class="sub">El TEG de mesa, con el reglamento de Yetem: 50 países, 6 continentes, objetivos secretos, canjes, pactos y dados.</p>
     ${saved && saved.phase && saved.phase !== 'over' ? `<div class="startrow" style="margin:0 0 6px"><button class="btn red" data-act="resume">Continuar partida guardada</button><span class="note" style="margin:0">${saved.n} jugadores, turno ${saved.turnNo}.</span></div>` : ''}
     <div class="stcta"><span class="faces">${HEROES.map(h => heroCard(h, 'xs')).join('')}</span><div class="t"><b>Modo historia</b><span>La Campaña de los Ocho: 8 partidas contra los héroes, con reglas de La Revancha y el nivel Generalísimo.</span></div><button class="btn red" data-act="stopen">${storyLoad() ? 'Continuar campaña' : 'Jugar campaña'}</button></div>
-    <div class="olcta"><b>Jugar en línea</b><span>Cada amigo desde su celular, cuando le toque. Sin registrarse.</span><button class="btn" data-act="olpanel">Salas en línea</button></div>
+    <div id="acctbox">${typeof accountHTML === 'function' ? accountHTML() : ''}</div>
+    <div class="olcta"><b>Jugar en línea</b><span>Cada amigo desde su celular, cuando le toque. Salas sin registrarse; ligas con tu cuenta de Google.</span><button class="btn" data-act="olpanel">Salas en línea</button>${typeof authReady === 'function' && authReady() ? '<button class="btn red" data-act="lgpanel">Ligas</button>' : ''}</div>
     <h3>Partida libre · Jugadores</h3>
     <div class="seg" role="group" aria-label="Cantidad de jugadores">
       ${[2, 3, 4, 5, 6].map(n => `<button data-act="su-n" data-n="${n}" aria-pressed="${su.n === n}">${n}</button>`).join('')}
@@ -2429,7 +2457,8 @@ function buildMapStatic() {
 }
 function canMoveMisAny(c) { return !!(G.rev && G.rev.mis) && G.mis[c] > 0 && ADJ[c].some(t => canMoveMis(c, t)); }
 function fixOld() { if (!G) return; G.rev = G.rev || {}; if (!G.mis) G.mis = Array(NC).fill(0); if (!G.misArr) G.misArr = Array(NC).fill(0); if (!G.crisis) G.crisis = []; UI.sitSeen = G.sitNo; }
-function humanTurn() { return !!(G && G.phase !== 'over' && !G.P[G.cur].bot && (!NET.on || G.P[G.cur].pid === NET.me)); }
+function humanTurn() { return !!(G && G.phase !== 'over' && !G.P[G.cur].bot && !G.P[G.cur].afk && (!NET.on || iAm(G.P[G.cur].pid))); }
+function botTurn() { return !!(G && (G.P[G.cur].bot || G.P[G.cur].afk)); }
 let TKS = 1;
 const tkEff = () => Math.max(.6, TKS * Math.pow(Z.s, -0.6));
 function updateTokenScale() {
@@ -2523,7 +2552,8 @@ function hint() {
   const p = G.P[G.cur];
   if (G.phase === 'over') return ['Fin', 'Partida terminada.'];
   if (p.bot) return ['Bot', p.name + ' está jugando…'];
-  if (NET.on && p.pid !== NET.me) return ['En línea', 'Esperando a que juegue ' + p.name + '… Te avisamos cuando te toque.'];
+  if (p.afk) return ['Bot', 'Un bot juega este turno por ' + p.name + ' (pasaron 24 h).'];
+  if (NET.on && !iAm(p.pid)) return ['En línea', 'Esperando a que juegue ' + p.name + '… Te avisamos cuando te toque.'];
   switch (G.phase) {
     case 'claim': return ['Reparto', 'Tocá un país libre para ocuparlo con 1 ejército.'];
     case 'place1': case 'place2': case 'placeShort':
@@ -2754,7 +2784,7 @@ function render() {
   renderMap(); renderBanner(); heroEvents();
   if (G.rev && G.rev.sit && G.sit && UI.sitSeen !== G.sitNo) { UI.sitSeen = G.sitNo; if (G.phase === 'play') showSitFx(); }
   $('#side').innerHTML = sideHTML();
-  renderPass(); save(); storyCheck();
+  renderPass(); save(); storyCheck(); if (NET.on && G && G.liga && G.phase === 'over' && typeof ligaReport === 'function') ligaReport().catch(() => { });
   if (G.phase === 'over' && !UI.wonShown) { UI.wonShown = true; showWinner(); }
 }
 
@@ -2920,11 +2950,11 @@ function renderPass() {
 function pump() {
   clearTimeout(UI.bt);
   if (!G || G.winner !== null || G.phase === 'over') return;
-  if (!G.P[G.cur].bot) return;
+  if (!botTurn()) return;
   if (NET.on && !(NET.lockUntil > Date.now())) { claimBots().then(ok => { if (ok) { NET.lockUntil = Date.now() + 10000; pump(); } }).catch(() => { }); return; }
   if (UI.sitUntil && UI.sitUntil > Date.now()) { UI.bt = setTimeout(pump, UI.sitUntil - Date.now() + 20); return; }
   UI.bt = setTimeout(() => {
-    if (!G || !G.P[G.cur].bot) return;
+    if (!G || !botTurn()) return;
     G.rolls = []; const d = botStep(); const rolls = G.rolls; G.rolls = null;
     if (NET.on) netPush();
     if (G.lastMis && G.lastMis !== UI.lmSeen) { UI.lmSeen = G.lastMis; render(); animMis(G.lastMis).then(() => { render(); UI.bt = setTimeout(pump, Math.min(d, 250)); }); return; }
@@ -3074,7 +3104,7 @@ const ACTS = {
     if (G && G.phase !== 'over') { openModal('<h2>¿Abandonar la partida?</h2><p>Se pierde el progreso de esta partida.</p><div class="actions"><button class="btn alt" data-act="closemodal">Seguir jugando</button><button class="btn red" data-act="abandon">Abandonar</button></div>'); return; }
     ACTS.abandon();
   },
-  abandon() { clearTimeout(UI.bt); closeModal(); closeDock(); if (NET.on) { leaveRoom(); renderOnline(); return; } clearSave(); if (G && G.story) { G = null; renderStory(); return; } toSetup(); },
+  abandon() { clearTimeout(UI.bt); closeModal(); closeDock(); if (NET.on) { const lid = G && G.liga && G.liga.id; leaveRoom(); if (lid) openLiga(lid); else renderOnline(); return; } clearSave(); if (G && G.story) { G = null; renderStory(); return; } toSetup(); },
   'su-n'(d) { const n = +d.n; UI.su = { n, rows: suDefault(n), defensive: UI.su ? UI.su.defensive : true, noDes: UI.su ? UI.su.noDes : false, rounds: UI.su ? UI.su.rounds !== false : true, rev: UI.su ? UI.su.rev || {} : {} }; renderSetup(); },
   start() {
     const su = UI.su; su.defensive = $('#defchk').checked; su.noDes = $('#deschk').checked; su.rounds = $('#rndchk').checked;
@@ -3335,7 +3365,7 @@ const CHAPTERS = [
     tip: 'Todas las reglas de La Revancha. Es la partida más difícil del juego.' },
 ];
 function storyLoad() { try { const s = localStorage.getItem(STORY_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
-function storySave(st) { try { localStorage.setItem(STORY_KEY, JSON.stringify(st)); } catch (e) { } }
+function storySave(st) { try { localStorage.setItem(STORY_KEY, JSON.stringify(st)); } catch (e) { } if (typeof cloudPushStory === 'function') cloudPushStory(); }
 function storyNew(hero, col) {
   const order = HEROES.map(h => h.id).filter(id => id !== hero).sort(() => Math.random() - 0.5);
   const st = { hero, col, order, ch: CHAPTERS.map(() => ({ won: false, tries: 0, stars: 0 })), nem: {}, done: false };
@@ -3476,11 +3506,65 @@ function openStoryColor() {
     <div class="actions"><button class="btn alt" data-act="stnew">Cambiar héroe</button><button class="btn red" data-act="stok">Empezar la campaña</button></div></div></div>`, true);
 }
 
+/* ===== Liga: armado de mesas y puntos (funciones puras) ===== */
+const LIGA_FECHAS = 3, LIGA_PTS = [5, 3, 2, 1, 0, 0], LIGA_PLAZO = 24 * 3600 * 1000;
+function ligaTableSizes(N) {
+  if (N <= 6) return [N];
+  const lo = Math.ceil(N / 6), hi = Math.floor(N / 3);
+  const k = Math.min(hi, Math.max(lo, Math.round(N / 4.5)));
+  const base = Math.floor(N / k), extra = N % k;
+  return Array.from({ length: k }, (_, i) => base + (i < extra ? 1 : 0));
+}
+// arma las mesas de una fecha intentando que se crucen los que menos se enfrentaron
+function ligaFecha(uids, met, tries = 60) {
+  const sizes = ligaTableSizes(uids.length);
+  const cost = tb => { let sc = 0; for (let i = 0; i < tb.length; i++) for (let j = i + 1; j < tb.length; j++) { const m = met[pairKey(tb[i], tb[j])] || 0; sc += m * m * 10 + m; } return sc; };
+  let best = null, bs = Infinity;
+  for (let t = 0; t < tries; t++) {
+    const sh = uids.slice().sort(() => Math.random() - 0.5);
+    const tables = []; let k = 0;
+    for (const sz of sizes) { tables.push(sh.slice(k, k + sz)); k += sz; }
+    // mejora local: intercambiar jugadores entre mesas mientras baje el costo
+    let improved = true, guard = 0;
+    while (improved && guard++ < 200) {
+      improved = false;
+      for (let a = 0; a < tables.length; a++) for (let b = a + 1; b < tables.length; b++)
+        for (let i = 0; i < tables[a].length; i++) for (let j = 0; j < tables[b].length; j++) {
+          const before = cost(tables[a]) + cost(tables[b]);
+          [tables[a][i], tables[b][j]] = [tables[b][j], tables[a][i]];
+          if (cost(tables[a]) + cost(tables[b]) < before) improved = true;
+          else [tables[a][i], tables[b][j]] = [tables[b][j], tables[a][i]];
+        }
+    }
+    const sc = tables.reduce((s, tb) => s + cost(tb), 0);
+    if (sc < bs) { bs = sc; best = tables.map(x => x.slice()); if (sc === 0) break; }
+  }
+  return best;
+}
+const arrOf = x => Array.isArray(x) ? x.filter(v => v != null) : x ? Object.keys(x).sort((a, b) => a - b).map(k => x[k]) : [];
+const pairKey = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
+function ligaMet(fechas) {
+  const met = {};
+  for (const f of arrOf(fechas)) for (const m of arrOf(f.mesas)) { const tb = arrOf(m.players); for (let i = 0; i < tb.length; i++) for (let j = i + 1; j < tb.length; j++) { const k = pairKey(tb[i], tb[j]); met[k] = (met[k] || 0) + 1; } }
+  return met;
+}
+// tabla de posiciones a partir de los resultados de las mesas
+function ligaTabla(L) {
+  const T = {};
+  for (const uid of Object.keys(L.members || {})) T[uid] = { uid, pts: 0, pj: 0, pg: 0, paises: 0 };
+  for (const f of arrOf(L.fechas)) for (const m of arrOf(f.mesas)) {
+    if (!m.result) continue;
+    for (const uid in m.result) { const r = m.result[uid]; const x = T[uid] || (T[uid] = { uid, pts: 0, pj: 0, pg: 0, paises: 0 }); x.pts += r.pts; x.pj++; if (r.pos === 1) x.pg++; x.paises += r.paises || 0; }
+  }
+  return Object.values(T).sort((a, b) => b.pts - a.pts || b.pg - a.pg || b.paises - a.paises);
+}
 /* ===================== Multijugador en línea (Firebase Realtime Database) ===================== */
-const FBCFG = { databaseURL: 'https://teg-virtual-default-rtdb.firebaseio.com', projectId: 'teg-virtual' };
+const FBCFG = { databaseURL: 'https://teg-virtual-default-rtdb.firebaseio.com', projectId: 'teg-virtual', authDomain: 'teg-virtual.firebaseapp.com', apiKey: 'AIzaSyCnJHVA681QFDyFr2TyWPHtclEDw2b7SzU', appId: '1:324420831831:web:3ac18bad09d59777d63112' };
 const NET = { on: false, room: null, me: null, db: null, fb: null, ver: 0, unsub: null, meta: null, pushT: 0, lockT: 0, lastSent: '' };
 const ROOMS_KEY = 'teg-rooms-v1';
-function myPid() { const q = new URLSearchParams(location.search).get('yo'); if (q) return 'prueba-' + q; let p = null; try { p = localStorage.getItem('teg-pid'); } catch (e) { } if (!p) { p = Math.random().toString(36).slice(2, 10); try { localStorage.setItem('teg-pid', p); } catch (e) { } } return p; }
+function localPid() { const q = new URLSearchParams(location.search).get('yo'); if (q) return 'prueba-' + q; let p = null; try { p = localStorage.getItem('teg-pid'); } catch (e) { } if (!p) { p = Math.random().toString(36).slice(2, 10); try { localStorage.setItem('teg-pid', p); } catch (e) { } } return p; }
+function myPid() { return NET.user ? NET.user.uid : localPid(); }
+function iAm(pid) { return !!pid && (pid === localPid() || (NET.user && pid === NET.user.uid)); }
 function myRooms() { try { return JSON.parse(localStorage.getItem(ROOMS_KEY) || '[]'); } catch (e) { return []; } }
 function rememberRoom(code) { const L = myRooms().filter(x => x.code !== code); L.unshift({ code, t: Date.now() }); try { localStorage.setItem(ROOMS_KEY, JSON.stringify(L.slice(0, 8))); } catch (e) { } }
 function forgetRoom(code) { try { localStorage.setItem(ROOMS_KEY, JSON.stringify(myRooms().filter(x => x.code !== code))); } catch (e) { } }
@@ -3491,7 +3575,7 @@ async function fbInit() {
   const v = '10.12.2';
   const app = await import(`https://www.gstatic.com/firebasejs/${v}/firebase-app.js`);
   const d = await import(`https://www.gstatic.com/firebasejs/${v}/firebase-database.js`);
-  NET.fb = d; NET.db = d.getDatabase(app.initializeApp(FBCFG)); NET.me = myPid();
+  NET.fb = d; NET.app = app.initializeApp(FBCFG); NET.db = d.getDatabase(NET.app); NET.me = myPid();
   return true;
 }
 const rref = (code, p) => NET.fb.ref(NET.db, 'rooms/' + code + (p ? '/' + p : ''));
@@ -3510,21 +3594,22 @@ function netPush(now) {
   if (!NET.on || !G || !NET.db) return;
   clearTimeout(NET.pushT);
   const go = () => {
+    if (G.cur !== NET.lastCur) { NET.lastCur = G.cur; G.turnT = Date.now(); G.P.forEach(p => { if (p.afk && p.i !== G.cur) p.afk = false; }); }
     const s = packG(); if (s === NET.lastSent) return;
     NET.lastSent = s; NET.ver++;
     NET.fb.update(rref(NET.room), { state: s, ver: NET.ver, t: Date.now(), cur: G.cur, phase: G.phase, winner: G.winner }).catch(e => console.warn('red', e));
   };
   if (now) go(); else NET.pushT = setTimeout(go, 450);
 }
-function iAmSeat(i) { return NET.on && G && G.P[i] && G.P[i].pid === NET.me; }
-function mySeat() { if (!NET.on || !G) return -1; const i = G.P.findIndex(p => p.pid === NET.me); return i; }
+function iAmSeat(i) { return NET.on && G && G.P[i] && iAm(G.P[i].pid); }
+function mySeat() { if (!NET.on || !G) return -1; const i = G.P.findIndex(p => iAm(p.pid)); return i; }
 
 /* Bots en línea: los mueve un solo celular (el que tiene el turno tomado) */
 async function claimBots() {
-  if (!NET.on || !G || !G.P[G.cur].bot || G.phase === 'over') return false;
+  if (!NET.on || !G || G.phase === 'over') return false;
   const now = Date.now();
   const r = await NET.fb.runTransaction(rref(NET.room, 'botLock'), cur => {
-    if (!cur || cur.pid === NET.me || now - (cur.t || 0) > 15000) return { pid: NET.me, t: now };
+    if (!cur || iAm(cur.pid) || now - (cur.t || 0) > 15000) return { pid: myPid(), t: now };
     return undefined;
   });
   return r.committed;
@@ -3535,7 +3620,7 @@ function onRoom(snap) {
   const R = snap.val(); if (!R) return;
   NET.meta = R.meta || NET.meta;
   if (R.state && (R.ver || 0) > NET.ver) {
-    const prev = G; const nG = JSON.parse(R.state); NET.ver = R.ver; NET.lastSent = R.state;
+    const prev = G; const nG = JSON.parse(R.state); NET.ver = R.ver; NET.lastSent = R.state; NET.lastCur = nG.cur;
     const oldRoll = prev && prev.lastRoll ? JSON.stringify(prev.lastRoll) : '', newRoll = nG.lastRoll ? JSON.stringify(nG.lastRoll) : '';
     const oldMis = prev && prev.lastMis ? JSON.stringify(prev.lastMis) : '', newMis = nG.lastMis ? JSON.stringify(nG.lastMis) : '';
     G = nG; fixOld(); if (!G.hist) G.hist = [];
@@ -3554,7 +3639,13 @@ function notifyTurn() {
 }
 async function netPump() {
   if (!NET.on || !G || G.phase === 'over') return;
-  if (G.P[G.cur].bot) {
+  const p = G.P[G.cur];
+  // liga: si alguien no juega en 24 h, un bot juega ese turno por él
+  if (!p.bot && !p.afk && G.liga && G.turnT && Date.now() - G.turnT > LIGA_PLAZO && !iAm(p.pid)) {
+    if (await claimBots()) { p.afk = true; p.lvl = 5; lg('Pasaron 24 h sin jugar: un bot juega este turno por ' + p.name + '.'); NET.lockUntil = Date.now() + 10000; render(); pump(); }
+    return;
+  }
+  if (p.bot || p.afk) {
     if (await claimBots()) pump();
   }
 }
@@ -3579,8 +3670,8 @@ function renderOnline(msg) {
     const R = s.val(), el = document.querySelector(`.olrow[data-code="${r.code}"] .olst`); if (!el) return;
     if (!R) { el.textContent = 'ya no existe'; return; }
     if (!R.state) { el.textContent = 'esperando jugadores'; return; }
-    const me = myPid(), seats = (R.meta && R.meta.seats) || [];
-    const mineIdx = seats.findIndex(x => x.pid === me);
+    const seats = (R.meta && R.meta.seats) || [];
+    const mineIdx = seats.findIndex(x => iAm(x.pid));
     el.innerHTML = R.winner !== undefined && R.winner !== null ? 'terminada' : (R.cur === mineIdx ? '<b class="olturn">¡te toca!</b>' : 'juega ' + esc((seats[R.cur] || {}).name || '…'));
   }))).catch(() => { });
 }
@@ -3619,16 +3710,16 @@ function leaveRoom() {
 }
 function renderLobby() {
   const M = NET.meta; if (!M) return;
-  const me = myPid(), host = M.host === me, seats = M.seats;
-  const meIn = seats.some(x => x.pid === me), open = seats.filter(x => !x.bot && !x.pid).length;
+  const me = myPid(), host = iAm(M.host), seats = M.seats;
+  const meIn = seats.some(x => iAm(x.pid)), open = seats.filter(x => !x.bot && !x.pid).length;
   $('#game').hidden = true; $('#setup').hidden = false; $('#hNew').hidden = true;
   const link = roomLink(NET.room);
   $('#setup').innerHTML = `<div class="sheet online"><h2>Sala <span class="olcode">${NET.room}</span></h2>
     <p>Pasale a tus amigos este link o el código <b>${NET.room}</b>:</p>
     <div class="oljoin"><input readonly value="${esc(link)}" id="ollink"><button class="btn" data-act="olcopy">Copiar</button><button class="btn red" data-act="olshare">Compartir</button></div>
-    <h3>Mesa</h3><div class="olseats">${seats.map((x, i) => `<div class="olseat ${x.pid === me ? 'me' : ''}">
+    <h3>Mesa</h3><div class="olseats">${seats.map((x, i) => `<div class="olseat ${iAm(x.pid) ? 'me' : ''}">
       ${x.hero ? heroCard(HERO(x.hero), 'xs', x.col) : `<span class="dot" style="background:${COLS[x.col].h}"></span>`}
-      <span>${x.bot ? `${esc(x.name)} <small>(bot · ${BOT_NAMES[x.lvl]})</small>` : x.pid ? `<b>${esc(x.name)}</b>${x.pid === me ? ' <small>(vos)</small>' : ''}` : '<i>esperando amigo…</i>'}</span></div>`).join('')}</div>
+      <span>${x.bot ? `${esc(x.name)} <small>(bot · ${BOT_NAMES[x.lvl]})</small>` : x.pid ? `<b>${esc(x.name)}</b>${iAm(x.pid) ? ' <small>(vos)</small>' : ''}` : '<i>esperando amigo…</i>'}</span></div>`).join('')}</div>
     ${!meIn && open ? joinForm(seats) : ''}
     ${host ? `<div class="startrow"><button class="btn red big" data-act="olstart" ${open ? 'disabled' : ''}>${open ? 'Faltan ' + open + ' jugador' + (open > 1 ? 'es' : '') : 'Empezar la partida'}</button><button class="btn alt" data-act="olleave">Salir</button></div>`
       : `<p class="note">${meIn ? 'Listo: esperá a que quien creó la sala empiece la partida.' : open ? '' : 'La sala está completa.'}</p><div class="startrow"><button class="btn alt" data-act="olleave">Salir</button></div>`}
@@ -3650,7 +3741,7 @@ async function joinSeat() {
   const name = ($('#jnname') && $('#jnname').value.trim()) || HERO(UI.jn.hero).name, me = myPid(), j = UI.jn;
   const r = await NET.fb.runTransaction(rref(NET.room, 'meta/seats'), seats => {
     if (!seats) return seats;
-    if (seats.some(x => x.pid === me)) return seats;
+    if (seats.some(x => iAm(x.pid))) return seats;
     if (seats.some(x => x.hero === j.hero) || seats.some(x => (x.pid || x.bot) && x.col === j.col)) return undefined;
     const i = seats.findIndex(x => !x.bot && !x.pid); if (i < 0) return undefined;
     seats[i] = { name, col: j.col, bot: false, lvl: 3, hero: j.hero, pid: me };
@@ -3659,7 +3750,7 @@ async function joinSeat() {
   if (!r.committed) { alertBox('Ese héroe o ese color ya los eligió otro, o la sala se llenó. Probá con otro.'); }
 }
 async function startOnline() {
-  const M = NET.meta; if (!M || M.host !== myPid()) return;
+  const M = NET.meta; if (!M || !iAm(M.host)) return;
   const seats = M.seats; if (seats.some(x => !x.bot && !x.pid)) return;
   const R = M.rules;
   clearSave(); UI.wonShown = false; UI.sel = -1; UI.atk = null; UI.ack = -1;
@@ -3685,14 +3776,233 @@ Object.assign(ACTS, {
 });
 
 // si el celular que movía a los bots se desconecta, otro conectado los retoma
-setInterval(() => { if (NET.on && G && G.phase !== 'over' && G.P[G.cur] && G.P[G.cur].bot && !UI.anim) { if (!(NET.lockUntil > Date.now())) netPump(); } }, 8000);
+setInterval(() => { if (NET.on && G && G.phase !== 'over' && G.P[G.cur] && !UI.anim && (G.P[G.cur].bot || G.P[G.cur].afk || G.liga)) { if (!(NET.lockUntil > Date.now())) netPump(); } }, 8000);
 
 // el título de la pestaña avisa si te toca
 const _render0 = render;
 render = function () { _render0(); if (NET.on && G) document.title = humanTurn() ? '¡Te toca! · TEG Virtual' : 'TEG Virtual'; };
 
+/* ===================== Cuenta con Google, guardado en la nube y ligas ===================== */
+const authReady = () => !!(FBCFG && FBCFG.apiKey);
+async function authInit() {
+  if (NET.authMod) return true;
+  if (!authReady() || !(await fbInit())) return false;
+  const a = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+  NET.authMod = a; NET.auth = a.getAuth(NET.app);
+  try { a.getRedirectResult(NET.auth).catch(() => { }); } catch (e) { }
+  await new Promise(res => { let first = true; a.onAuthStateChanged(NET.auth, u => {
+    NET.user = u || null; NET.me = myPid();
+    if (u) { NET.fb.update(NET.fb.ref(NET.db, 'users/' + u.uid), { name: u.displayName || 'Jugador', photo: u.photoURL || '', last: Date.now() }).catch(() => { }); cloudPull(); }
+    renderAccount(); if (NET.ligaId && NET.liga && !NET.on && !$('#setup').hidden) renderLiga(); if (first) { first = false; res(); }
+  }); });
+  return true;
+}
+async function login() {
+  if (!(await authInit())) { alertBox('El inicio de sesión todavía no está activado.'); return; }
+  const a = NET.authMod, prov = new a.GoogleAuthProvider();
+  try { await a.signInWithPopup(NET.auth, prov); }
+  catch (e) {
+    if (e && /popup-blocked|operation-not-supported|popup-closed-by-user/.test(e.code || '')) { if (e.code !== 'auth/popup-closed-by-user') await a.signInWithRedirect(NET.auth, prov); }
+    else alertBox('No se pudo iniciar sesión: ' + esc((e && e.message) || e));
+  }
+}
+async function logout() { if (NET.authMod) await NET.authMod.signOut(NET.auth); NET.user = null; NET.me = myPid(); renderAccount(); }
+const uref = p => NET.fb.ref(NET.db, 'users/' + NET.user.uid + (p ? '/' + p : ''));
+
+/* ---------- Guardado en la nube ---------- */
+function mergeStory(a, b) {
+  if (!a) return b; if (!b) return a;
+  if (a.hero !== b.hero) { const sa = a.ch.reduce((s, c) => s + c.stars, 0), sb = b.ch.reduce((s, c) => s + c.stars, 0); return sb > sa ? b : a; }
+  const m = JSON.parse(JSON.stringify(a));
+  m.ch = a.ch.map((c, i) => { const d = b.ch[i] || c; return { won: c.won || d.won, tries: Math.max(c.tries, d.tries), stars: Math.max(c.stars, d.stars) }; });
+  m.done = a.done || b.done; m.nem = Object.assign({}, b.nem, a.nem);
+  return m;
+}
+async function cloudPull() {
+  if (!NET.user) return;
+  try {
+    const s = (await NET.fb.get(uref())).val() || {};
+    // campaña
+    const local = storyLoad(), cloud = s.story ? JSON.parse(s.story) : null, merged = mergeStory(local, cloud);
+    if (merged) { try { localStorage.setItem(STORY_KEY, JSON.stringify(merged)); } catch (e) { } if (JSON.stringify(merged) !== s.story) NET.fb.set(uref('story'), JSON.stringify(merged)); }
+    // partida libre guardada
+    let lt = 0; try { lt = +(localStorage.getItem(SAVEKEY + '-t') || 0); } catch (e) { }
+    if (s.save && (s.saveT || 0) > lt) { try { localStorage.setItem(SAVEKEY, s.save); localStorage.setItem(SAVEKEY + '-t', String(s.saveT)); } catch (e) { } }
+    else if (!s.save || lt > (s.saveT || 0)) { const ls = localStorage.getItem(SAVEKEY); if (ls) NET.fb.update(uref(), { save: ls, saveT: lt || Date.now() }); }
+    if (!$('#setup').hidden && !NET.on) { if ($('.sheet.story')) renderStory(); else if (!$('.sheet.online') && !$('.sheet.liga')) renderSetup(); }
+  } catch (e) { console.warn('nube', e); }
+}
+function cloudPushStory() { if (NET.user && NET.db) { const st = storyLoad(); if (st) NET.fb.set(uref('story'), JSON.stringify(st)).catch(() => { }); } }
+let _csT = 0;
+function cloudPushSave() {
+  if (!NET.user || !NET.db) return;
+  clearTimeout(_csT);
+  _csT = setTimeout(() => { let s = null; try { s = localStorage.getItem(SAVEKEY); } catch (e) { } const t = Date.now(); try { localStorage.setItem(SAVEKEY + '-t', String(t)); } catch (e) { } NET.fb.update(uref(), { save: s, saveT: t }).catch(() => { }); }, 4000);
+}
+
+/* ---------- Barra de cuenta ---------- */
+function accountHTML() {
+  if (!authReady()) return '';
+  if (NET.user) return `<div class="acct">${NET.user.photoURL ? `<img src="${esc(NET.user.photoURL)}" alt="" referrerpolicy="no-referrer">` : ''}<span>Conectado como <b>${esc(NET.user.displayName || 'Jugador')}</b> · tu campaña y tus partidas se guardan en la nube.</span><button class="btn alt sm" data-act="logout">Salir</button></div>`;
+  return `<div class="acct"><span>Entrá con Google para guardar tu campaña y tus partidas en la nube, seguirlas desde otro celular y jugar ligas.</span><button class="btn red sm" data-act="login">Entrar con Google</button></div>`;
+}
+function renderAccount() { const el = $('#acctbox'); if (el) el.innerHTML = accountHTML(); }
+
+/* ===================== Liga ===================== */
+const lref = (id, p) => NET.fb.ref(NET.db, 'leagues/' + id + (p ? '/' + p : ''));
+function newLigaId() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 6; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
+const ligaLink = id => location.origin + location.pathname + '#liga=' + id;
+async function needLogin(then) {
+  await authInit();
+  if (NET.user) return true;
+  $('#setup').hidden = false; $('#game').hidden = true;
+  $('#setup').innerHTML = `<div class="sheet liga"><h2>Ligas</h2><p>Para jugar ligas tenés que entrar con tu cuenta de Google. Es gratis y no tenés que crear nada: así la liga sabe quién sos desde cualquier celular.</p>
+    <div class="startrow"><button class="btn red big" data-act="login">Entrar con Google</button><button class="btn alt" data-act="stback">Volver</button></div></div>`;
+  NET.afterLogin = then; return false;
+}
+async function renderLigas(msg) {
+  if (!authReady()) { alertBox('Las ligas todavía no están activadas.'); return; }
+  if (!(await needLogin(() => renderLigas()))) return;
+  leaveRoom(); NET.ligaId = null; if (NET.ligaUnsub) { NET.ligaUnsub(); NET.ligaUnsub = null; }
+  const mine = Object.keys((await NET.fb.get(uref('leagues'))).val() || {});
+  const rows = await Promise.all(mine.map(id => NET.fb.get(lref(id)).then(s => [id, s.val()]).catch(() => [id, null])));
+  $('#setup').hidden = false; $('#game').hidden = true; $('#hNew').hidden = true;
+  $('#setup').innerHTML = `<div class="sheet liga"><h2>Ligas</h2>${msg ? `<p class="olmsg">${msg}</p>` : ''}
+    <p class="note">Una liga son <b>3 fechas</b>. En cada fecha se arman mesas de 3 a 6 jugadores, mezclando para que todos se crucen. Puntos por posición en cada mesa: <b>5 · 3 · 2 · 1</b>. Si alguien no juega su turno en 24 h, un bot lo juega por él.</p>
+    <div class="olgrid"><div class="olcard"><h3>Crear una liga</h3>
+      <label class="lgname">Nombre <input id="lgname" maxlength="28" placeholder="Ej. Liga de los jueves"></label>
+      <div class="lgrev">${Object.keys(REV_RULES).map(k => `<label class="chk"><input type="checkbox" data-lgrev="${k}"><span>${REV_RULES[k].n}</span></label>`).join('')}</div>
+      <button class="btn red" data-act="lgcreate">Crear liga</button></div>
+      <div class="olcard"><h3>Unirme con un código</h3><p>Pedí el código de 6 letras o el link de la liga.</p>
+      <div class="oljoin"><input id="lgcode" maxlength="6" placeholder="Ej. K7Q2MX" autocapitalize="characters" autocomplete="off"><button class="btn red" data-act="lgjoin">Entrar</button></div></div></div>
+    ${rows.filter(r => r[1]).length ? `<h3>Mis ligas</h3><div class="ollist">${rows.filter(r => r[1]).map(([id, L]) => `<div class="olrow"><b>${id}</b><span class="olst">${esc(L.name)} · ${L.status === 'abierta' ? 'inscripción abierta' : L.status === 'terminada' ? 'terminada' : 'fecha ' + ((L.cur || 0) + 1) + ' de 3'} · ${Object.keys(L.members || {}).length} jugadores</span><button class="btn sm" data-act="lgopen" data-id="${id}">Abrir</button></div>`).join('')}</div>` : ''}
+    <div class="startrow"><button class="btn alt" data-act="stback">Volver</button></div></div>`;
+}
+async function createLiga() {
+  const name = ($('#lgname').value || '').trim() || 'Liga de ' + (NET.user.displayName || 'amigos');
+  const rev = {}; document.querySelectorAll('[data-lgrev]').forEach(x => { if (x.checked) rev[x.dataset.lgrev] = true; });
+  const id = newLigaId(), u = NET.user;
+  await NET.fb.set(lref(id), { name, owner: u.uid, created: Date.now(), status: 'abierta', cur: 0, rules: { rev, defensive: true, noDes: false, rounds: true },
+    members: { [u.uid]: { name: (u.displayName || 'Jugador').split(' ')[0], photo: u.photoURL || '', hero: null, t: Date.now() } } });
+  await NET.fb.set(uref('leagues/' + id), Date.now());
+  openLiga(id);
+}
+async function openLiga(id) {
+  if (!(await needLogin(() => openLiga(id)))) return;
+  id = String(id || '').toUpperCase().trim();
+  const s = await NET.fb.get(lref(id));
+  if (!s.exists()) { renderLigas('No encontré la liga <b>' + esc(id) + '</b>.'); return; }
+  leaveRoom();
+  if (NET.ligaUnsub) NET.ligaUnsub();
+  NET.ligaId = id;
+  try { history.replaceState(null, '', '#liga=' + id); } catch (e) { }
+  NET.ligaUnsub = NET.fb.onValue(lref(id), snap => { NET.liga = snap.val(); if (NET.ligaId === id && !NET.on) renderLiga(); ligaAdvance(id).catch(() => { }); });
+}
+function ligaMesaStatus(m) { return m.result ? 'terminada' : 'en juego'; }
+async function renderLiga() {
+  const L = NET.liga, id = NET.ligaId; if (!L) return;
+  const me = NET.user.uid, isMember = !!(L.members && L.members[me]), owner = L.owner === me;
+  const M = L.members || {}, nm = uid => M[uid] ? M[uid].name : 'Bot';
+  const face = uid => M[uid] ? (M[uid].hero ? heroCard(HERO(M[uid].hero), 'xs') : (M[uid].photo ? `<img class="lgph" src="${esc(M[uid].photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="lgph lgini">${esc((M[uid].name || '?')[0].toUpperCase())}</span>`)) : '<span class="lgbot">🤖</span>';
+  const tabla = ligaTabla(L);
+  $('#setup').hidden = false; $('#game').hidden = true; $('#hNew').hidden = true;
+  const fechas = arrOf(L.fechas).map((f, fi) => `<div class="lgfecha"><h4>Fecha ${fi + 1}</h4>${arrOf(f.mesas).map((m, mi) => {
+    m.players = arrOf(m.players); const mineT = m.players.includes(me);
+    return `<div class="lgmesa ${mineT ? 'mine' : ''}"><span class="lgm">Mesa ${mi + 1}</span><span class="lgps">${m.players.map(u => `<span class="lgp">${face(u)}${esc(nm(u))}${m.result && m.result[u] ? ` <b>${m.result[u].pts}</b>` : ''}</span>`).join('')}</span>
+      <span class="lgst" data-room="${m.room}">${m.result ? 'terminada' : '…'}</span>${!m.result && mineT ? `<button class="btn sm red" data-act="olopen" data-code="${m.room}">Jugar</button>` : `<button class="btn sm alt" data-act="olopen" data-code="${m.room}">Ver</button>`}</div>`;
+  }).join('')}</div>`).join('');
+  const hero = isMember && M[me].hero;
+  $('#setup').innerHTML = `<div class="sheet liga"><h2>${esc(L.name)} <span class="olcode">${id}</span></h2>
+    <p class="note">${L.status === 'abierta' ? 'Inscripción abierta' : L.status === 'terminada' ? 'Liga terminada' : 'Jugando la fecha ' + ((L.cur || 0) + 1) + ' de 3'} · Reglas: ${Object.keys(L.rules.rev || {}).length ? Object.keys(L.rules.rev).map(k => REV_RULES[k].n).join(', ') : 'clásicas'}</p>
+    <div class="oljoin"><input readonly value="${esc(ligaLink(id))}" id="ollink"><button class="btn" data-act="olcopy">Copiar</button><button class="btn red" data-act="lgshare">Compartir</button></div>
+    ${L.status === 'terminada' && tabla.length ? `<div class="lgchamp">${face(tabla[0].uid)}<div><small>Campeón</small><b>${esc(nm(tabla[0].uid))}</b> con ${tabla[0].pts} puntos</div></div>` : ''}
+    <h3>Tabla</h3><table class="lgtab"><thead><tr><th>#</th><th>Jugador</th><th>PJ</th><th>PG</th><th>Pts</th></tr></thead><tbody>${tabla.map((x, i) => `<tr class="${x.uid === me ? 'me' : ''}"><td>${i + 1}</td><td class="lgn">${face(x.uid)}${esc(nm(x.uid))}</td><td>${x.pj}</td><td>${x.pg}</td><td><b>${x.pts}</b></td></tr>`).join('')}</tbody></table>
+    ${L.status === 'abierta' ? (isMember
+      ? `<p>Ya estás anotado. ${owner ? 'Cuando estén todos, empezá la liga (mínimo 2 jugadores).' : 'Esperá a que quien creó la liga la empiece.'}</p>
+         <div class="lghero"><span>Tu héroe para la liga:</span>${HEROES.map(h => `<button class="hsel ${hero === h.id ? 'on' : ''}" data-act="lghero" data-h="${h.id}" aria-label="${esc(h.name)}">${heroCard(h, 'xs')}</button>`).join('')}</div>
+         ${owner ? `<div class="startrow"><button class="btn red big" data-act="lgstart" ${Object.keys(M).length < 2 ? 'disabled' : ''}>Empezar la liga (${Object.keys(M).length} jugadores)</button></div>` : ''}`
+      : `<div class="startrow"><button class="btn red big" data-act="lgsign">Anotarme en la liga</button></div>`) : ''}
+    ${fechas}
+    <div class="startrow"><button class="btn alt" data-act="lglist">Mis ligas</button><button class="btn alt" data-act="stback">Volver al inicio</button></div></div>`;
+  // estado de cada mesa (de quién es el turno)
+  document.querySelectorAll('.lgst[data-room]').forEach(el => {
+    if (el.textContent === 'terminada') return;
+    NET.fb.get(rref(el.dataset.room)).then(s => { const R = s.val(); if (!R) return; const seats = (R.meta && R.meta.seats) || [], c = seats[R.cur];
+      const late = R.t && Date.now() - R.t > LIGA_PLAZO;
+      el.innerHTML = c ? (iAm(c.pid) ? '<b class="olturn">¡te toca!</b>' : 'juega ' + esc(c.name)) + (late ? ' · ⏱ vencido' : '') : 'en juego'; }).catch(() => { });
+  });
+}
+async function ligaSign() {
+  const u = NET.user, id = NET.ligaId;
+  await NET.fb.runTransaction(lref(id, 'members/' + u.uid), cur => cur || { name: (u.displayName || 'Jugador').split(' ')[0], photo: u.photoURL || '', hero: null, t: Date.now() });
+  await NET.fb.set(uref('leagues/' + id), Date.now());
+}
+// arma y crea las salas de una fecha (lo hace un solo celular gracias a la transacción)
+async function ligaCrearFecha(id, fi) {
+  const L = (await NET.fb.get(lref(id))).val(); if (!L || arrOf(L.fechas)[fi]) return;
+  const uids = Object.keys(L.members), tables = ligaFecha(uids, ligaMet(L.fechas));
+  const mesas = [], keep = G;
+  for (const tb of tables) {
+    const code = newCode();
+    const players = tb.slice();
+    while (players.length < 4) players.push(null); // mesas de menos de 4: se completan con bots (así hay objetivos secretos)
+    const usedH = new Set(), cols = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - .5);
+    const seats = players.map((uid, k) => {
+      const m = uid ? L.members[uid] : null;
+      let h = m && m.hero && !usedH.has(m.hero) ? m.hero : null;
+      if (!h) { const wanted = new Set(tb.map(u => u && L.members[u] && L.members[u].hero).filter(Boolean)); h = HEROES.map(x => x.id).filter(x => !usedH.has(x) && !wanted.has(x)).sort(() => Math.random() - .5)[0] || HEROES.map(x => x.id).find(x => !usedH.has(x)); }
+      usedH.add(h);
+      return uid ? { name: m.name, col: cols[k], bot: false, lvl: 3, hero: h, pid: uid } : { name: HERO(h).name, col: cols[k], bot: true, lvl: 4, hero: h, pid: null };
+    }).sort(() => Math.random() - .5);
+    const R = L.rules || {};
+    mk({ players: seats.map(x => ({ name: x.name, col: x.col, bot: x.bot, lvl: x.lvl, hero: x.hero, pid: x.pid })), defensive: R.defensive !== false, noDes: !!R.noDes, rounds: R.rounds !== false, rev: R.rev || {} });
+    G.liga = { id, f: fi, m: mesas.length }; G.turnT = Date.now();
+    const st = packG();
+    await NET.fb.set(rref(code), { meta: { seats, host: L.owner, rules: R, league: { id, f: fi, m: mesas.length }, created: Date.now() }, state: st, ver: 1, t: Date.now(), cur: G.cur, phase: G.phase });
+    mesas.push({ room: code, players: tb });
+  }
+  G = keep;
+  const r = await NET.fb.runTransaction(lref(id, 'fechas/' + fi), cur => cur ? undefined : { mesas, t: Date.now() });
+  if (r.committed) await NET.fb.update(lref(id), { cur: fi, status: 'jugando' });
+  else for (const m of mesas) NET.fb.remove(rref(m.room)).catch(() => { }); // otro celular ya la creó
+}
+// avanza la liga: si terminaron todas las mesas de la fecha, crea la siguiente o la cierra
+async function ligaAdvance(id) {
+  const L = NET.liga; if (!L || L.status !== 'jugando') return;
+  const fi = L.cur || 0, f = arrOf(L.fechas)[fi]; if (!f) return;
+  if (!arrOf(f.mesas).every(m => m.result)) return;
+  if (fi + 1 < LIGA_FECHAS) await ligaCrearFecha(id, fi + 1);
+  else await NET.fb.update(lref(id), { status: 'terminada' });
+}
+// cuando termina una partida de liga, se anota el resultado de la mesa (una sola vez)
+async function ligaReport() {
+  if (!G || !G.liga || G.phase !== 'over' || NET.ligaReported === NET.room) return;
+  NET.ligaReported = NET.room;
+  const { id, f, m } = G.liga, order = standings(), res = {};
+  order.forEach((pi, pos) => { const p = G.P[pi]; if (p.pid) res[p.pid] = { pos: pos + 1, pts: LIGA_PTS[pos] || 0, paises: cnt(pi) }; });
+  await NET.fb.runTransaction(lref(id, 'fechas/' + f + '/mesas/' + m + '/result'), cur => cur || res);
+  const L = (await NET.fb.get(lref(id))).val(); NET.liga = L; await ligaAdvance(id);
+}
+Object.assign(ACTS, {
+  login() { login().then(() => { if (NET.user && NET.afterLogin) { const f = NET.afterLogin; NET.afterLogin = null; f(); } }); },
+  logout() { logout(); },
+  lgpanel() { renderLigas(); },
+  lglist() { if (NET.ligaUnsub) { NET.ligaUnsub(); NET.ligaUnsub = null; } NET.ligaId = null; renderLigas(); },
+  lgcreate() { createLiga().catch(e => alertBox('No se pudo crear la liga: ' + esc(e.message || e))); },
+  lgjoin() { const c = ($('#lgcode').value || '').toUpperCase().trim(); if (c.length === 6) openLiga(c); },
+  lgopen(d) { openLiga(d.id); },
+  lgsign() { ligaSign().catch(e => alertBox('No se pudo: ' + esc(e.message || e))); },
+  lghero(d) { NET.fb.set(lref(NET.ligaId, 'members/' + NET.user.uid + '/hero'), d.h); },
+  lgstart() { if (confirmLiga()) ligaCrearFecha(NET.ligaId, 0).catch(e => alertBox('No se pudo empezar: ' + esc(e.message || e))); },
+  lgshare() { const url = ligaLink(NET.ligaId), text = 'Sumate a la liga de TEG «' + NET.liga.name + '»'; if (navigator.share) navigator.share({ title: 'TEG Virtual', text, url }).catch(() => { }); else window.open('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url)); },
+});
+function confirmLiga() { return Object.keys(NET.liga.members || {}).length >= 2; }
+
 /* ---------- Arranque ---------- */
 function start(d) {
+  if (typeof authInit === 'function') authInit().catch(() => { });
+  const lm = (location.hash || '').match(/liga=([A-Z0-9]{6})/i);
+  if (lm) { renderSetup(); openLiga(lm[1]).catch(e => renderSetup()); return; }
   const hm = (location.hash || '').match(/sala=([A-Z0-9]{5})/i);
   if (hm) { renderSetup(); openRoom(hm[1]).catch(e => renderOnline('No se pudo entrar a la sala: ' + esc(e.message || e))); return; }
   if (d && d.G && d.G.phase) { G = d.G; fixOld(); UI.ack = -1; UI.wonShown = G.phase === 'over'; toGame(); after(); }
