@@ -3979,7 +3979,7 @@ async function renderLigas(msg) {
   const rows = await Promise.all(mine.map(id => NET.fb.get(lref(id)).then(s => [id, s.val()]).catch(() => [id, null])));
   $('#setup').hidden = false; $('#game').hidden = true; $('#hNew').hidden = true;
   $('#setup').innerHTML = `<div class="sheet liga"><h2>Ligas</h2>${msg ? `<p class="olmsg">${msg}</p>` : ''}
-    <p class="note">Una liga son <b>3 fechas</b>. En cada fecha se arman mesas de 3 a 6 jugadores, mezclando para que todos se crucen. Puntos por posición en cada mesa: <b>5 · 3 · 2 · 1</b>. Si alguien no juega su turno en 24 h, un bot lo juega por él.</p>
+    <p class="note">Una liga son <b>3 fechas</b>. En cada fecha se arman mesas de 3 a 6 jugadores (sin bots), mezclando para que todos se crucen. Puntos por posición en cada mesa: <b>5 · 3 · 2 · 1</b>. Si alguien no juega su turno en 24 h, un bot lo juega por él.</p>
     <div class="olgrid"><div class="olcard"><h3>Crear una liga</h3>
       <label class="lgname">Nombre <input id="lgname" maxlength="28" placeholder="Ej. Liga de los jueves"></label>
       <div class="lgrev">${Object.keys(REV_RULES).map(k => `<label class="chk"><input type="checkbox" data-lgrev="${k}"><span>${REV_RULES[k].n}</span></label>`).join('')}</div>
@@ -4056,7 +4056,7 @@ async function ligaCrearFecha(id, fi) {
   for (const tb of tables) {
     const code = newCode();
     const players = tb.slice();
-    while (players.length < 4) players.push(null); // mesas de menos de 4: se completan con bots (así hay objetivos secretos)
+    while (players.length < 3) players.push(null); // solo una liga de 2 se completa con un bot; las mesas de 3 se juegan entre humanos
     const usedH = new Set(), cols = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - .5);
     const seats = players.map((uid, k) => {
       const m = uid ? L.members[uid] : null;
@@ -4090,7 +4090,7 @@ async function ligaReport() {
   if (!G || !G.liga || G.phase !== 'over' || NET.ligaReported === NET.room) return;
   NET.ligaReported = NET.room;
   const { id, f, m } = G.liga, order = standings(), res = {};
-  order.forEach((pi, pos) => { const p = G.P[pi]; if (p.pid) res[p.pid] = { pos: pos + 1, pts: LIGA_PTS[pos] || 0, paises: cnt(pi) }; });
+  order.filter(pi => G.P[pi].pid).forEach((pi, pos) => { res[G.P[pi].pid] = { pos: pos + 1, pts: LIGA_PTS[pos] || 0, paises: cnt(pi) }; }); // los bots no ocupan puesto
   await NET.fb.runTransaction(lref(id, 'fechas/' + f + '/mesas/' + m + '/result'), cur => cur || res);
   const L = (await NET.fb.get(lref(id))).val(); NET.liga = L; await ligaAdvance(id);
 }
