@@ -87,7 +87,7 @@ svg#map{display:block;width:100%;height:auto;user-select:none;-webkit-user-selec
 .ov.can{fill:#fff;fill-opacity:.2}
 .cn{cursor:default}
 .cn.go{cursor:pointer}
-.cn circle.tk{stroke:#1d1a14;stroke-width:2.2;transition:fill .25s}
+.cn .tk{stroke:#1d1a14;stroke-width:2.2;transition:fill .25s}
 .cn text.num{font-family:var(--fb);font-weight:700;font-size:17px;text-anchor:middle;dominant-baseline:central;pointer-events:none;font-variant-numeric:tabular-nums}
 .cn text.nm{font-family:var(--fb);font-style:italic;font-weight:700;font-size:10px;letter-spacing:.04em;text-transform:uppercase;text-anchor:middle;fill:#2e2012;paint-order:stroke;stroke:rgba(244,236,208,.85);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
 .cn .ring{fill:none;stroke-width:3;pointer-events:none;display:none}
@@ -96,7 +96,7 @@ svg#map{display:block;width:100%;height:auto;user-select:none;-webkit-user-selec
 .cn.reg .ring.r{display:block;stroke:#1f7a41;stroke-dasharray:5 4}
 .cn.can .ring.c{display:block;stroke:#fff;stroke-opacity:.95;stroke-width:2.5}
 .cn.last .ring.l{display:block;stroke:#e6b52c;stroke-dasharray:2 4}
-@media (hover:hover){.cn.go:hover circle.tk{stroke:#e6b52c;stroke-width:3.4}}
+@media (hover:hover){.cn.go:hover .tk{stroke:#e6b52c;stroke-width:3.4}}
 .sealine{stroke:#241608;stroke-width:3;stroke-dasharray:8 5;stroke-linecap:round;fill:none;transition:stroke .15s,stroke-width .15s}
 .seahalo{stroke:#f6efd8;stroke-width:7;fill:none;stroke-linecap:round;opacity:.85;pointer-events:none}
 .sealine.atk{stroke:#b0261c;stroke-width:4;stroke-dasharray:9 5}
@@ -315,7 +315,7 @@ aside#side{display:flex;flex-direction:column;gap:10px;min-width:0}
 /* ===== La Revancha ===== */
 .cn .msb{pointer-events:none}.cn .msb circle{fill:#1d1a14;stroke:#f4ead0;stroke-width:1.6}.cn .msb text{fill:#ffd75e;font:700 10px var(--fb);text-anchor:middle;dominant-baseline:central}
 .cn .blk{display:none;fill:none;stroke:#7a0f0f;stroke-width:3;stroke-dasharray:3 3;pointer-events:none}.cn.isblk .blk{display:block}
-.cn.isblk circle.tk{stroke:#7a0f0f;stroke-width:3}
+.cn.isblk .tk{stroke:#7a0f0f;stroke-width:3}
 .cn .blkl{display:none;pointer-events:none}.cn.isblk .blkl{display:block}
 .cn.mtg .ring.a{display:block;stroke:#ff8a00;stroke-dasharray:2 3;stroke-width:4}
 .cn.mbd .ring.c{display:block;stroke:#ffd75e;stroke-width:3}
@@ -804,13 +804,13 @@ function mk(cfg) {
   const n = cfg.players.length;
   G = {
     n, mode: n >= 4 ? 'full' : 'short', defensive: cfg.defensive !== false, noDes: !!cfg.noDes, rmode: cfg.rounds !== false, hist: [],
-    P: cfg.players.map((p, i) => ({ i, name: p.name, col: p.col, bot: !!p.bot, focus: !!p.focus, lvl: p.ilvl || LMAP[p.lvl || 3], dlvl: p.lvl || 3, noThr: !!p.noThr, hero: p.hero || null, pid: p.pid || null, alive: true, cards: [], trades: 0, obj: -1, target: -1, common: false })),
+    P: cfg.players.map((p, i) => ({ i, name: p.name, col: p.col, bot: !!p.bot, focus: !!p.focus, lvl: p.ilvl || LMAP[p.lvl || 3], dlvl: p.lvl || 3, noThr: !!p.noThr, hero: p.hero || null, pid: p.pid || null, sk: p.sk || null, alive: true, cards: [], trades: 0, obj: -1, target: -1, common: false })),
     own: Array(NC).fill(-1), arm: Array(NC).fill(0),
     phase: 'claim', cur: 0, start: 0, step: '', pool: 0, poolBase: 0, turnsLeft: 0,
     deck: [], discard: [], pacts: [], log: [], winner: null, winReason: '',
     rev: Object.assign({}, cfg.rev || {}), mis: Array(NC).fill(0), misArr: Array(NC).fill(0), sit: null, sitDeck: [], crisis: [], xinc: false, sitNo: 0,
     free: 0, bonus: {}, conq: 0, last: -1, regrouped: false, arrived: Array(NC).fill(0),
-    gotCard: false, played: [], placed: [], lastRoll: null, pend: null, nid: 1, turnNo: 0, botAtk: 0
+    gotCard: false, played: [], placed: [], lastRoll: null, pend: null, nid: 1, turnNo: 0, botAtk: 0, gid: Math.random().toString(36).slice(2, 10), ms: {}
   };
   const allP = G.P.map(p => p.i);
   lg('Comienza la partida: ' + n + ' jugadores.');
@@ -877,7 +877,20 @@ function hrec(ev) {
     G.hist.push(T); if (G.hist.length > 160) G.hist.splice(0, G.hist.length - 160);
   }
   if (ev.k === 'pl' || ev.k === 'mb') { const x = T.ev.find(y => y.k === ev.k && y.c === ev.c); if (x) { x.n += ev.n; if (x.n <= 0) T.ev.splice(T.ev.indexOf(x), 1); return; } if (ev.n <= 0) return; }
-  T.ev.push(ev);
+  T.ev.push(ev); msRec(ev);
+}
+// estadísticas por jugador para los logros (no afectan el juego)
+function msRec(ev) {
+  if (!G.ms) G.ms = {};
+  const m = i => (G.ms[i] = G.ms[i] || {}), me = m(G.cur);
+  if (ev.k === 'oc') { if (me.tk !== G.turnNo) { me.tk = G.turnNo; me.tc = 0; } me.tc++; me.conq = (me.conq || 0) + 1; me.maxT = Math.max(me.maxT || 0, me.tc); }
+  else if (ev.k === 'el') me.elim = (me.elim || 0) + 1;
+  else if (ev.k === 'ms') me.mis = (me.mis || 0) + 1;
+  else if (ev.k === 'tr') me.tr = (me.tr || 0) + 1;
+  else if (ev.k === 'at') {
+    if (ev.ar.length === 1 && ev.dr.length >= 3 && ev.dl > ev.al) me.david = 1;
+    if (ev.dr.length === 1 && ev.ar.length >= 3 && ev.al > ev.dl && ev.d >= 0) m(ev.d).resist = 1;
+  }
 }
 function placeSetup(c) {
   if (!['place1', 'place2', 'placeShort'].includes(G.phase)) return false;
@@ -2262,7 +2275,7 @@ function sfxEvents() {
   const n = G.hist.reduce((s, x) => s + x.ev.length, 0);
   if (UI.sfxN === undefined || n < UI.sfxN) { UI.sfxN = n; return; }
   let k = n - UI.sfxN; UI.sfxN = n; if (!k) return;
-  const fresh = []; for (let i = G.hist.length - 1; i >= 0 && k > 0; i--) { const ev = G.hist[i].ev; for (let j = ev.length - 1; j >= 0 && k > 0; j--, k--) fresh.push(ev[j]); }
+  const fresh = []; for (let i = G.hist.length - 1; i >= 0 && k > 0; i--) { const ev = G.hist[i].ev, pp = G.hist[i].p; for (let j = ev.length - 1; j >= 0 && k > 0; j--, k--) { fresh.push(ev[j]); if (ev[j].k === 'oc' && G.P[pp] && G.P[pp].sk && G.P[pp].sk.x && typeof conqFx === 'function') { const c = ev[j].to; setTimeout(() => conqFx(c, G.P[pp].sk.x), 60); } } }
   const now = Date.now();
   if (fresh.some(e => e.k === 'el')) { sfx('out'); UI.sfxConqT = now; return; }
   if (fresh.some(e => e.k === 'oc') && UI.sfxConqTurn !== G.turnNo && !(UI.sfxConqT > now - 1800)) { UI.sfxConqT = now; UI.sfxConqTurn = G.turnNo; sfx('conq', 0.8); }
@@ -2285,7 +2298,7 @@ function pitadaSend() {
   if (Date.now() - (UI.pitT || 0) < 4000) return; UI.pitT = Date.now();
   if (!SND.on) { SND.on = true; try { localStorage.setItem('teg-sound', '1'); } catch (e) { } soundBtn(); }
   sndCtx(); sndLoad();
-  const by = myName(), t = Date.now(); NET.fxT = t;
+  const by = myName(), t = Date.now(); NET.fxT = t; if (typeof progPitada === 'function') progPitada();
   setTimeout(() => pitada(by), SBUF.pitan ? 0 : 400);
   if (NET.on && NET.room && NET.fb) NET.fb.set(rref(NET.room, 'fx'), { k: 'pitan', t, by }).catch(() => { });
 }
@@ -2302,6 +2315,7 @@ function phaseNow() {
 }
 function phaseFx() {
   const ph = phaseNow(); if (!ph) return false;
+  if (typeof PREF !== 'undefined' && PREF.phase === false) { const key = G.turnNo + ':' + G.cur + ':' + ph[0]; if (key !== UI.phKey) { UI.phKey = key; sfx(ph[0]); } return false; }
   const key = G.turnNo + ':' + G.cur + ':' + ph[0];
   if (key === UI.phKey) return false;
   const newTurn = !UI.phKey || UI.phKey.split(':')[0] !== String(G.turnNo);
@@ -2362,6 +2376,8 @@ function clearSave() { try { localStorage.removeItem(SAVEKEY); } catch (e) { } }
 function suDefault(n) {
   const rows = [];
   for (let i = 0; i < n; i++) rows.push({ name: i === 0 ? 'Jugador 1' : 'Bot ' + COLS[i].n, col: i, bot: i !== 0, lvl: 3 });
+  const xc = typeof myExtraCol === 'function' ? myExtraCol() : -1; if (xc >= 0) rows[0].col = xc;
+  if (typeof NET !== 'undefined' && NET.user && NET.user.displayName) rows[0].name = NET.user.displayName.split(' ')[0].slice(0, 16);
   return rows;
 }
 
@@ -2384,16 +2400,11 @@ function renderSetup() {
   if (!UI.su.rev) UI.su.rev = {};
   const su = UI.su, saved = loadSave();
   const used = su.rows.map(r => r.col);
+  UI.scr = 'setup';
   $('#setup').innerHTML = `
   <div class="sheet">
-    <div class="emblems" aria-hidden="true"><span>${ICON.g}</span><span>${ICON.b}</span><span>${ICON.c}</span></div>
-    <h2>Plan Táctico y Estratégico de la Guerra</h2>
-    <p class="sub">El TEG de mesa, con el reglamento de Yetem: 50 países, 6 continentes, objetivos secretos, canjes, pactos y dados.</p>
-    ${saved && saved.phase && saved.phase !== 'over' ? `<div class="startrow" style="margin:0 0 6px"><button class="btn red" data-act="resume">Continuar partida guardada</button><span class="note" style="margin:0">${saved.n} jugadores, turno ${saved.turnNo}.</span></div>` : ''}
-    <div class="stcta"><span class="faces">${HEROES.map(h => heroCard(h, 'xs')).join('')}</span><div class="t"><b>Modo historia</b><span>La Campaña de los Ocho: 8 partidas contra los héroes, con reglas de La Revancha y el nivel Generalísimo.</span></div><button class="btn red" data-act="stopen">${storyLoad() ? 'Continuar campaña' : 'Jugar campaña'}</button></div>
-    <div id="acctbox">${typeof accountHTML === 'function' ? accountHTML() : ''}</div>
-    <div class="olcta"><b>Jugar en línea</b><span>Cada amigo desde su celular, cuando le toque. Salas sin registrarse; ligas con tu cuenta de Google.</span><button class="btn" data-act="olpanel">Salas en línea</button>${typeof authReady === 'function' && authReady() ? '<button class="btn red" data-act="lgpanel">Ligas</button>' : ''}</div>
-    <h3>Partida libre · Jugadores</h3>
+    ${typeof backBar === 'function' ? backBar('Partida libre') : ''}
+    <h3>Jugadores</h3>
     <div class="seg" role="group" aria-label="Cantidad de jugadores">
       ${[2, 3, 4, 5, 6].map(n => `<button data-act="su-n" data-n="${n}" aria-pressed="${su.n === n}">${n}</button>`).join('')}
     </div>
@@ -2404,7 +2415,7 @@ function renderSetup() {
         <button class="hpick" data-act="hpick" data-i="${i}" aria-label="Elegir héroe del jugador ${i + 1}">${r.hero ? heroCard(HERO(r.hero), 'xs', r.col) : `<span class="dot" style="background:${COLS[r.col].h}"></span><span class="hpq">?</span>`}</button>
         <input id="pname${i}" data-su="name" data-i="${i}" value="${esc(r.name)}" maxlength="16" aria-label="Nombre del jugador ${i + 1}">
         <select data-su="col" data-i="${i}" aria-label="Color del jugador ${i + 1}">
-          ${COLS.map((c, k) => `<option value="${k}" ${r.col === k ? 'selected' : ''} ${used.includes(k) && r.col !== k ? 'disabled' : ''}>${c.n}</option>`).join('')}
+          ${(typeof colsAvail === 'function' ? colsAvail() : COLS.map((c, k) => k)).map(k => `<option value="${k}" ${r.col === k ? 'selected' : ''} ${used.includes(k) && r.col !== k ? 'disabled' : ''}>${COLS[k].n}</option>`).join('')}
         </select>
         <select class="role" data-su="bot" data-i="${i}" aria-label="Tipo del jugador ${i + 1}">
           <option value="0" ${!r.bot ? 'selected' : ''}>Persona</option><option value="1" ${r.bot ? 'selected' : ''}>Bot</option>
@@ -2488,9 +2499,9 @@ function buildMapStatic() {
     ${Object.keys(LAND).map(m => `<clipPath id="cp-${m}"><path d="${GEO.land[m]}" clip-rule="evenodd"/></clipPath>`).join('')}
     <clipPath id="frame"><rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="6"/></clipPath></defs>`;
   // marco y fondo
-  s += `<rect width="${W}" height="${H}" fill="#6f8f98"/><rect x="6" y="6" width="${W - 12}" height="${H - 12}" fill="none" stroke="#5a3d1c" stroke-width="2"/>
-    <g clip-path="url(#frame)"><rect x="14" y="14" width="${W - 28}" height="${H - 28}" fill="#8fb1b8"/>
-    <g>${[[324, 465], [781, 465]].map(([cx, cy]) => `<ellipse cx="${cx}" cy="${cy}" rx="345" ry="272" fill="#dfe3d0" stroke="#e0a766" stroke-width="18"/><ellipse cx="${cx}" cy="${cy}" rx="345" ry="272" fill="none" stroke="#5a3d1c" stroke-width="1.6"/><ellipse cx="${cx}" cy="${cy}" rx="331" ry="258" fill="none" stroke="#5a3d1c" stroke-width="1" opacity=".6"/>`).join('')}</g>
+  s += `<rect class="seaO" width="${W}" height="${H}" fill="#6f8f98"/><rect x="6" y="6" width="${W - 12}" height="${H - 12}" fill="none" stroke="#5a3d1c" stroke-width="2"/>
+    <g clip-path="url(#frame)"><rect class="seaR" x="14" y="14" width="${W - 28}" height="${H - 28}" fill="#8fb1b8"/>
+    <g>${[[324, 465], [781, 465]].map(([cx, cy]) => `<ellipse cx="${cx}" cy="${cy}" rx="345" ry="272" class="hemi" fill="#dfe3d0" stroke="#e0a766" stroke-width="18"/><ellipse cx="${cx}" cy="${cy}" rx="345" ry="272" fill="none" stroke="#5a3d1c" stroke-width="1.6"/><ellipse cx="${cx}" cy="${cy}" rx="331" ry="258" fill="none" stroke="#5a3d1c" stroke-width="1" opacity=".6"/>`).join('')}</g>
     <g clip-path="url(#frame)"><path d="M${0},${0}" fill="none"/></g>
     ${cracks(W, H)}</g>`;
   // sol, brújula, textos de mar
@@ -2607,7 +2618,7 @@ function renderMap() {
     if (st) cm.push(`<path class="ov ${st}" d="${GEO.cell[t.n]}"/>`);
     out += `<g class="${cls.join(' ')}" data-c="${c}" transform="translate(${t.x},${t.y}) scale(${tkEff().toFixed(3)})" ${go ? 'tabindex="0" role="button"' : ''} aria-label="${esc(lab)}">
       <circle class="ring s" r="22"/><circle class="ring a" r="21"/><circle class="ring r" r="21"/><circle class="ring c" r="20"/><circle class="ring l" r="22"/>
-      <circle class="tk" r="16" fill="${fill}"/>
+      ${o >= 0 && G.P[o].sk && G.P[o].sk.f && G.P[o].sk.f !== 'clasica' && typeof fichaSVG === 'function' ? fichaSVG(G.P[o].sk.f, fill) : `<circle class="tk" r="16" fill="${fill}"/>`}
       <text class="num" fill="${tx}">${o >= 0 ? G.arm[c] : '·'}</text>
       <text class="nm" y="28">${esc(t.n)}</text>${G.rev && G.rev.blq ? `<circle class="blk" r="25"/><g class="blkl" transform="translate(-17,-16)"><rect x="-6" y="-2" width="12" height="9" rx="1.5" fill="#7a0f0f" stroke="#f4ead0" stroke-width="1.2"/><path d="M-3.5,-2 v-3 a3.5,3.5 0 0 1 7,0 v3" fill="none" stroke="#7a0f0f" stroke-width="2"/></g>` : ''}${G.mis && G.mis[c] > 0 ? `<g class="msb" transform="translate(16,-15)"><circle r="9"/><path d="M-5,2 L1,-4 L4,-5 L3,-2 L-3,4Z M-5,2 L-6,5 L-3,4" fill="#ff8a00"/><text x="5" y="6" style="font-size:9px">${G.mis[c]}</text></g>` : ''}${cls.includes('mtg') ? `<text class="mdmg" y="-24">−${misDmg(UI.sel, c)}</text>` : ''}
     </g>`;
@@ -2790,7 +2801,8 @@ function openHistory() {
 }
 document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('hturn')) { UI.hopen = UI.hopen || {}; UI.hopen[d.dataset.hk] = d.open; } }, true);
 document.addEventListener('change', e => { if (e.target.id === 'hfc') { UI.hf.combat = e.target.checked; openHistory(); } });
-function pdot(q, cls = '') { const h = heroOf(q); return h ? heroCard(h, 'xs', q.col).replace('class="hav"', `class="hav ${cls}"`) : `<span class="dot ${cls}" style="background:${COLS[q.col].h}"></span>`; }
+function frameDu(html, q) { return q && q.sk && q.sk.m ? html.replace('class="hdu"', 'class="hdu fr-' + q.sk.m + '"') : html; }
+function pdot(q, cls = '') { const h = heroOf(q); if (h && q.sk && q.sk.m) cls += ' fr-' + q.sk.m; return h ? heroCard(h, 'xs', q.col).replace('class="hav"', `class="hav ${cls}"`) : `<span class="dot ${cls}" style="background:${COLS[q.col].h}"></span>`; }
 function sideHTML() {
   const p = G.P[G.cur], col = COLS[p.col], hum = humanTurn();
   const [tag] = hint();
@@ -2854,7 +2866,7 @@ function sideHTML() {
     <button class="btn alt sm" data-act="cont">Continentes</button></div></div>`;
   const plist = `<div class="card"><h4>Jugadores</h4>
     <div class="plh"><span></span><span></span><span title="Países">Paí</span><span title="Ejércitos">Ejé</span><span title="Tarjetas">Tar</span></div>
-    <div class="plist">${G.P.map(q => `<div class="pl ${q.i === G.cur && G.phase !== 'over' ? 'me' : ''} ${q.alive ? '' : 'dead'}">${pdot(q)}<span>${esc(q.name)}${q.bot ? ' <small>(bot · ' + BOT_NAMES[q.dlvl || 3] + ')</small>' : ''}${q.alive && G.P.some(b => b.bot && b.alive && b.watch === q.i) ? ' <span class="aim" title="Los bots ven que va muy bien y lo están frenando">en la mira</span>' : ''}</span><span class="n">${cnt(q.i)}</span><span class="n">${armiesOf(q.i)}</span><span class="n">${q.cards.length}</span></div>`).join('')}</div>
+    <div class="plist">${G.P.map(q => `<div class="pl ${q.i === G.cur && G.phase !== 'over' ? 'me' : ''} ${q.alive ? '' : 'dead'}">${pdot(q)}<span>${q.sk && q.sk.esc && typeof escSVG === 'function' ? escSVG(q.sk.esc, 14) : ''}${esc(q.name)}${q.sk && q.sk.lv ? ' <small class="plv">Nv ' + q.sk.lv + '</small>' : ''}${q.sk && q.sk.t ? '<small class="ttl">«' + esc(q.sk.t) + '»</small>' : ''}${q.bot ? ' <small>(bot · ' + BOT_NAMES[q.dlvl || 3] + ')</small>' : ''}${q.alive && G.P.some(b => b.bot && b.alive && b.watch === q.i) ? ' <span class="aim" title="Los bots ven que va muy bien y lo están frenando">en la mira</span>' : ''}</span><span class="n">${cnt(q.i)}</span><span class="n">${armiesOf(q.i)}</span><span class="n">${q.cards.length}</span></div>`).join('')}</div>
     <div class="rl" style="margin-top:6px">Meta común: ${G.mode === 'short' ? '50 países' : '30 países'}${G.mode === 'full' ? ' · objetivo secreto' : ''}.</div></div>`;
   const hv = UI.hview || 'plays';
   const logc = `<div class="card wide"><div class="hhead"><h4>${hv === 'plays' ? 'Jugada a jugada' : 'Bitácora'}</h4><div class="htabs"><button class="chip ${hv === 'plays' ? 'on' : ''}" data-act="hview" data-v="plays">Jugadas</button><button class="chip ${hv === 'log' ? 'on' : ''}" data-act="hview" data-v="log">Bitácora</button></div></div>
@@ -2879,7 +2891,7 @@ function heroEvents() {
   UI.hkey = key; UI.hn = n;
 }
 function render() {
-  renderMap(); renderBanner(); heroEvents(); sfxEvents();
+  renderMap(); renderBanner(); heroEvents(); sfxEvents(); if (typeof progTick === 'function') progTick();
   const phShown = phaseFx();
   if (G.rev && G.rev.sit && G.sit && UI.sitSeen !== G.sitNo) { UI.sitSeen = G.sitNo; if (G.phase === 'play') { if (phShown) { UI.sitUntil = Date.now() + 1400 + 2300; setTimeout(() => { if (G && G.phase === 'play') { showSitFx(); } }, 1400); } else { showSitFx(); } } }
   $('#side').innerHTML = sideHTML();
@@ -2899,6 +2911,7 @@ function endSound() {
 }
 function showWinner() {
   endSound();
+  if (typeof progGameEnd === 'function') try { progGameEnd(); } catch (e) { console.warn(e); }
   if (G.story) { storyEnd(G.winner === storyHuman()); return; }
   const w = G.winner;
   const wh = heroOf(G.P[w]);
@@ -3065,8 +3078,9 @@ function pump() {
     G.rolls = []; const d = botStep(); const rolls = G.rolls; G.rolls = null;
     if (NET.on) netPush();
     if (G.lastMis && G.lastMis !== UI.lmSeen) { UI.lmSeen = G.lastMis; render(); animMis(G.lastMis).then(() => { render(); UI.bt = setTimeout(pump, Math.min(d, 250)); }); return; }
-    if (rolls.length) { playDuel(rolls, rolls.length > 3).then(() => { render(); UI.bt = setTimeout(pump, d); }); }
-    else { render(); UI.bt = setTimeout(pump, d); }
+    const dd = Math.round(d * (typeof PREF !== 'undefined' ? PREF.spd || 1 : 1));
+    if (rolls.length) { playDuel(rolls, rolls.length > 3).then(() => { render(); UI.bt = setTimeout(pump, dd); }); }
+    else { render(); UI.bt = setTimeout(pump, dd); }
   }, 10);
 }
 function autoUnzoom() {
@@ -3119,7 +3133,8 @@ function playDuel(rolls, fast) {
     const pa = G.P[r.att], pd = G.P[r.def], ca = COLS[pa.col], cd = COLS[pd.col];
     const n = Math.max(r.ar.length, r.dr.length), pairs = Math.min(r.ar.length, r.dr.length);
     let totA = 0, totD = 0; rolls.forEach(x => { totA += x.al; totD += x.dl; });
-    const dieEl = (v, c, row, i) => `<div class="die roll ${row}" data-r="${row}" data-i="${i}" style="--c:${c.h};--t:${c.tx};grid-column:${i + 1};grid-row:${row === 'A' ? 2 : 4}">${pipHTML(1 + Math.floor(Math.random() * 6))}</div>`;
+    const dz = q => q.sk && q.sk.d ? ' dz-' + q.sk.d : '';
+    const dieEl = (v, c, row, i) => `<div class="die roll ${row}${dz(row === 'A' ? pa : pd)}" data-r="${row}" data-i="${i}" style="--c:${c.h};--t:${c.tx};grid-column:${i + 1};grid-row:${row === 'A' ? 2 : 4}">${pipHTML(1 + Math.floor(Math.random() * 6))}</div>`;
     let g = `<div class="lbl" style="grid-row:1">Dados del atacante · ${esc(pa.name)} (${r.ar.length})</div>`;
     for (let i = 0; i < n; i++) g += i < r.ar.length ? dieEl(0, ca, 'A', i) : `<div style="grid-column:${i + 1};grid-row:2"></div>`;
     for (let i = 0; i < n; i++) g += `<div class="vd" data-v="${i}" style="grid-column:${i + 1};grid-row:3"></div>`;
@@ -3128,9 +3143,9 @@ function playDuel(rolls, fast) {
     // el label del defensor va debajo de sus dados
     g = g.replace(/<div class="lbl" style="grid-row:5">/, '<div class="lbl" style="grid-row:5">');
     box.innerHTML = `<div class="dh">
-        <div class="side">${heroOf(pa) ? `<div class="dhero atk">${heroCard(heroOf(pa), 'du', pa.col)}</div>` : ''}<small>Ataca</small><b><span class="sw" style="background:${ca.h}"></span>${esc(CT[r.from].n)}</b></div>
+        <div class="side">${heroOf(pa) ? `<div class="dhero atk">${frameDu(heroCard(heroOf(pa), 'du', pa.col), pa)}</div>` : ''}<small>Ataca</small><b><span class="sw" style="background:${ca.h}"></span>${esc(CT[r.from].n)}</b></div>
         <div class="x">⚔</div>
-        <div class="side">${heroOf(pd) ? `<div class="dhero def">${heroCard(heroOf(pd), 'du', pd.col)}</div>` : ''}<small>Defiende</small><b><span class="sw" style="background:${cd.h}"></span>${esc(CT[r.to].n)}</b></div></div>
+        <div class="side">${heroOf(pd) ? `<div class="dhero def">${frameDu(heroCard(heroOf(pd), 'du', pd.col), pd)}</div>` : ''}<small>Defiende</small><b><span class="sw" style="background:${cd.h}"></span>${esc(CT[r.to].n)}</b></div></div>
       <div class="grid" style="--n:${n};grid-template-columns:repeat(${n},minmax(96px,1fr))">${g}</div>
       <div class="res"></div><div class="hint">${rolls.length > 1 ? 'Ráfaga de ' + rolls.length + ' tiradas · se muestra la última · ' : ''}tocá para saltear</div>`;
     box.hidden = false; box.style.display = 'block'; UI.anim = true;
@@ -3222,7 +3237,8 @@ const ACTS = {
     su.rows.forEach(r => { if (r.bot && !r.hero && free.length) { r.hero = free.pop(); if (/^Bot /.test(r.name)) r.name = HERO(r.hero).name; } });
     const names = su.rows.map(r => r.name.trim() || 'Jugador');
     clearSave(); UI.wonShown = false; UI.sel = -1; UI.atk = null; UI.ack = -1;
-    mk({ players: su.rows.map((r, i) => ({ name: names[i], col: r.col, bot: r.bot, lvl: r.lvl || 3, hero: r.hero || null })), defensive: su.defensive, noDes: su.noDes, rounds: su.rounds !== false, rev: Object.assign({}, su.rev) });
+    const meRow = su.rows.findIndex(r => !r.bot), msk = typeof mySkin === 'function' ? mySkin() : null;
+    mk({ players: su.rows.map((r, i) => ({ name: names[i], col: r.col, bot: r.bot, lvl: r.lvl || 3, hero: r.hero || null, pid: i === meRow && msk ? NET.user.uid : null, sk: i === meRow ? msk : null })), defensive: su.defensive, noDes: su.noDes, rounds: su.rounds !== false, rev: Object.assign({}, su.rev) });
     toGame(); after();
   },
   resume() { const s = loadSave(); if (!s) return; G = s; fixOld(); if (!G.hist) G.hist = []; UI.wonShown = false; UI.sel = -1; UI.atk = null; UI.ack = -1; toGame(); after(); },
@@ -3394,7 +3410,7 @@ function zoomCenter(f) {
 })();
 
 function toGame() { closeDock(); $('#setup').hidden = true; $('#game').hidden = false; $('#hNew').hidden = false; $('#hNew').textContent = NET.on ? 'Salir de la sala' : G && G.story ? 'Salir a la campaña' : 'Nueva partida'; buildMapStatic(); }
-function toSetup() { G = null; UI.su = null; $('#game').hidden = true; $('#hNew').hidden = true; $('#setup').hidden = false; renderSetup(); }
+function toSetup() { G = null; UI.su = null; $('#game').hidden = true; $('#hNew').hidden = true; $('#setup').hidden = false; renderMenu(); if (typeof applyViewPrefs === 'function') applyViewPrefs(); }
 
 document.addEventListener('keydown', e => {
   if (!UI.dock || e.target.tagName === 'INPUT' && e.key !== 'Enter') return;
@@ -3410,7 +3426,7 @@ document.addEventListener('click', e => {
   if (g && g.classList.contains('go')) { onCountry(+g.dataset.c, e.shiftKey); autoZoom(+g.dataset.c); return; }
   if (e.target.closest('#map') && matchMedia('(pointer:coarse)').matches) {
     let best = -1, bd = 26;
-    document.querySelectorAll('#gnodes g.cn.go circle.tk').forEach(k => { const r = k.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY) - r.width / 2; if (d < bd) { bd = d; best = +k.closest('g.cn').dataset.c; } });
+    document.querySelectorAll('#gnodes g.cn.go .tk').forEach(k => { const r = k.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY) - r.width / 2; if (d < bd) { bd = d; best = +k.closest('g.cn').dataset.c; } });
     if (best >= 0) { onCountry(best, false); autoZoom(best); return; }
     if (UI.autoZ && !g) { UI.sel = -1; UI.atk = null; after(); return; } // tocar el mar: suelta y vuelve a ver todo
   }
@@ -3539,7 +3555,8 @@ function startChapter(i) {
   const others = HEROES.map(h => h.id).filter(id => id !== st.hero && id !== boss).sort(() => Math.random() - 0.5).slice(0, C.riv - 1);
   const rivals = [boss, ...others];
   const cols = [0, 1, 2, 3, 4, 5].filter(c => c !== st.col).sort(() => Math.random() - 0.5);
-  const players = [{ name: HERO(st.hero).name, col: st.col, bot: false, hero: st.hero }]
+  const msk = typeof mySkin === 'function' ? mySkin() : null, xc = typeof myExtraCol === 'function' ? myExtraCol() : -1;
+  const players = [{ name: HERO(st.hero).name, col: xc >= 0 ? xc : st.col, bot: false, hero: st.hero, pid: msk ? NET.user.uid : null, sk: msk }]
     .concat(rivals.map((id, k) => ({ name: HERO(id).name, col: cols[k], bot: true, lvl: id === boss ? C.bl : C.lv, hero: id })));
   // asientos al azar
   const seats = players.sort(() => Math.random() - 0.5);
@@ -3560,6 +3577,7 @@ function storyEnd(won) {
     st.ch[i].won = true; st.ch[i].stars = Math.max(st.ch[i].stars, stars);
     const final = i === 7 && !st.done; if (i === 7) st.done = true;
     storySave(st);
+    if (typeof progStory === 'function') try { progStory(i, stars, st); } catch (e) { }
     const h = HERO(st.hero);
     if (final) {
       const tot = st.ch.reduce((s, c) => s + c.stars, 0);
@@ -3795,7 +3813,7 @@ async function createRoom() {
   const me = myPid(); let mine = false;
   const seats = su.rows.map(r => {
     const s = { name: (r.name || '').trim() || 'Jugador', col: r.col, bot: !!r.bot, lvl: r.lvl || 3, hero: r.hero || null, pid: null };
-    if (!r.bot && !mine) { s.pid = me; mine = true; } else if (!r.bot) { s.name = ''; s.hero = null; s.open = true; }
+    if (!r.bot && !mine) { s.pid = me; mine = true; if (typeof mySkin === 'function' && mySkin()) s.sk = mySkin(); } else if (!r.bot) { s.name = ''; s.hero = null; s.open = true; }
     return s;
   });
   const code = newCode();
@@ -3837,14 +3855,15 @@ function renderLobby() {
 }
 function joinForm(seats) {
   const usedH = seats.map(x => x.hero).filter(Boolean), usedC = seats.filter(x => x.pid || x.bot).map(x => x.col);
-  const freeC = COLS.map((c, k) => k).filter(k => !usedC.includes(k));
+  const freeC = (typeof colsAvail === 'function' ? colsAvail() : COLS.map((c, k) => k)).filter(k => !usedC.includes(k));
+  const xc = typeof myExtraCol === 'function' ? myExtraCol() : -1; if (UI.jn === undefined || UI.jn === null) { if (xc >= 0 && freeC.includes(xc)) UI.jn = { hero: HEROES.find(h => !usedH.includes(h.id)).id, col: xc, name: '' }; }
   UI.jn = UI.jn || { hero: HEROES.find(h => !usedH.includes(h.id)).id, col: freeC[0], name: '' };
   if (usedH.includes(UI.jn.hero)) UI.jn.hero = HEROES.find(h => !usedH.includes(h.id)).id;
   if (!freeC.includes(UI.jn.col)) UI.jn.col = freeC[0];
   return `<div class="oljoinbox"><h3>Sumate a la mesa</h3>
     <label>Tu nombre <input id="jnname" maxlength="16" value="${esc(UI.jn.name || HERO(UI.jn.hero).name)}"></label>
     <div class="hgrid sm">${HEROES.map(h => `<button class="hsel ${UI.jn.hero === h.id ? 'on' : ''} ${usedH.includes(h.id) ? 'taken' : ''}" data-act="jnhero" data-h="${h.id}" ${usedH.includes(h.id) ? 'disabled' : ''}>${heroCard(h, 'sm', UI.jn.hero === h.id ? UI.jn.col : null)}<small>${esc(h.name)}</small></button>`).join('')}</div>
-    <div class="cpick">${COLS.map((c, k) => `<button class="csw ${UI.jn.col === k ? 'on' : ''}" data-act="jncol" data-c="${k}" style="background:${c.h};color:${c.tx}" ${freeC.includes(k) ? '' : 'disabled'}>${c.n}</button>`).join('')}</div>
+    <div class="cpick">${COLS.map((c, k) => k).filter(k => k < BASECOLS || freeC.includes(k)).map(k => { const c = COLS[k]; return `<button class="csw ${UI.jn.col === k ? 'on' : ''}" data-act="jncol" data-c="${k}" style="background:${c.h};color:${c.tx}" ${freeC.includes(k) ? '' : 'disabled'}>${c.n}</button>`; }).join('')}</div>
     <div class="startrow"><button class="btn red big" data-act="jnok">Sumarme</button></div></div>`;
 }
 async function joinSeat() {
@@ -3854,7 +3873,7 @@ async function joinSeat() {
     if (seats.some(x => iAm(x.pid))) return seats;
     if (seats.some(x => x.hero === j.hero) || seats.some(x => (x.pid || x.bot) && x.col === j.col)) return undefined;
     const i = seats.findIndex(x => !x.bot && !x.pid); if (i < 0) return undefined;
-    seats[i] = { name, col: j.col, bot: false, lvl: 3, hero: j.hero, pid: me };
+    seats[i] = { name, col: j.col, bot: false, lvl: 3, hero: j.hero, pid: me, sk: (typeof mySkin === 'function' ? mySkin() : null) };
     return seats;
   });
   if (!r.committed) { alertBox('Ese héroe o ese color ya los eligió otro, o la sala se llenó. Probá con otro.'); }
@@ -3864,14 +3883,14 @@ async function startOnline() {
   const seats = M.seats; if (seats.some(x => !x.bot && !x.pid)) return;
   const R = M.rules;
   clearSave(); UI.wonShown = false; UI.sel = -1; UI.atk = null; UI.ack = -1;
-  mk({ players: seats.map(x => ({ name: x.name, col: x.col, bot: x.bot, lvl: x.lvl || 3, hero: x.hero, pid: x.pid })), defensive: R.defensive, noDes: R.noDes, rounds: R.rounds, rev: R.rev || {} });
+  mk({ players: seats.map(x => ({ name: x.name, col: x.col, bot: x.bot, lvl: x.lvl || 3, hero: x.hero, pid: x.pid, sk: x.sk || null })), defensive: R.defensive, noDes: R.noDes, rounds: R.rounds, rev: R.rev || {} });
   G.online = NET.room;
   toGame(); after(); netPush(true);
 }
 function alertBox(html) { openModal(`<p>${html}</p><div class="actions"><button class="btn red" data-act="closemodal">Entendido</button></div>`); }
 Object.assign(ACTS, {
   olpanel() { renderOnline(); },
-  olsetup() { leaveRoom(); toSetup(); setTimeout(() => { const b = $('[data-act="olcreate"]'); if (b) b.scrollIntoView({ block: 'center' }); }, 50); },
+  olsetup() { leaveRoom(); toSetup(); UI.su = null; renderSetup(); setTimeout(() => { const b = $('[data-act="olcreate"]'); if (b) b.scrollIntoView({ block: 'center' }); }, 50); },
   olcreate() { createRoom().catch(e => alertBox('No se pudo crear la sala: ' + esc(e.message || e))); },
   oljoin() { const c = ($('#olcode').value || '').toUpperCase().trim(); if (c.length === 5) openRoom(c).catch(e => alertBox('No se pudo entrar: ' + esc(e.message || e))); },
   olopen(d) { openRoom(d.code).catch(e => alertBox('No se pudo entrar: ' + esc(e.message || e))); },
@@ -3903,7 +3922,8 @@ async function authInit() {
   await new Promise(res => { let first = true; a.onAuthStateChanged(NET.auth, u => {
     NET.user = u || null; NET.me = myPid();
     if (u) { NET.fb.update(NET.fb.ref(NET.db, 'users/' + u.uid), { name: u.displayName || 'Jugador', photo: u.photoURL || '', last: Date.now() }).catch(() => { }); cloudPull(); }
-    renderAccount(); if (NET.ligaId && NET.liga && !NET.on && !$('#setup').hidden) renderLiga(); if (first) { first = false; res(); }
+    if (!u && typeof progReset === 'function') progReset();
+    renderAccount(); if (NET.ligaId && NET.liga && !NET.on && !$('#setup').hidden) renderLiga(); else rerenderHome(); if (first) { first = false; res(); }
   }); });
   return true;
 }
@@ -3916,7 +3936,8 @@ async function login() {
     else alertBox('No se pudo iniciar sesión: ' + esc((e && e.message) || e));
   }
 }
-async function logout() { if (NET.authMod) await NET.authMod.signOut(NET.auth); NET.user = null; NET.me = myPid(); renderAccount(); }
+async function logout() { if (NET.authMod) await NET.authMod.signOut(NET.auth); NET.user = null; NET.me = myPid(); if (typeof progReset === 'function') progReset(); renderAccount(); rerenderHome(); }
+function rerenderHome() { if ($('#setup').hidden || NET.on) return; const s = UI.scr; if (s === 'menu') renderMenu(); else if (s === 'ach') renderAch(); else if (s === 'skin') renderSkins(); else if (s === 'cfg') renderCfg(); else if (s === 'setup') { UI.su = null; renderSetup(); } }
 const uref = p => NET.fb.ref(NET.db, 'users/' + NET.user.uid + (p ? '/' + p : ''));
 
 /* ---------- Guardado en la nube ---------- */
@@ -3932,6 +3953,7 @@ async function cloudPull() {
   if (!NET.user) return;
   try {
     const s = (await NET.fb.get(uref())).val() || {};
+    if (typeof progLoad === 'function') { progLoad(s.prog); if (!s.prog) progSave(true); }
     // campaña
     const local = storyLoad(), cloud = s.story ? JSON.parse(s.story) : null, merged = mergeStory(local, cloud);
     if (merged) { try { localStorage.setItem(STORY_KEY, JSON.stringify(merged)); } catch (e) { } if (JSON.stringify(merged) !== s.story) NET.fb.set(uref('story'), JSON.stringify(merged)); }
@@ -3939,7 +3961,7 @@ async function cloudPull() {
     let lt = 0; try { lt = +(localStorage.getItem(SAVEKEY + '-t') || 0); } catch (e) { }
     if (s.save && (s.saveT || 0) > lt) { try { localStorage.setItem(SAVEKEY, s.save); localStorage.setItem(SAVEKEY + '-t', String(s.saveT)); } catch (e) { } }
     else if (!s.save || lt > (s.saveT || 0)) { const ls = localStorage.getItem(SAVEKEY); if (ls) NET.fb.update(uref(), { save: ls, saveT: lt || Date.now() }); }
-    if (!$('#setup').hidden && !NET.on) { if ($('.sheet.story')) renderStory(); else if (!$('.sheet.online') && !$('.sheet.liga')) renderSetup(); }
+    if (!$('#setup').hidden && !NET.on) { if ($('.sheet.story')) renderStory(); else if (!$('.sheet.online') && !$('.sheet.liga')) rerenderHome(); }
   } catch (e) { console.warn('nube', e); }
 }
 function cloudPushStory() { if (NET.user && NET.db) { const st = storyLoad(); if (st) NET.fb.set(uref('story'), JSON.stringify(st)).catch(() => { }); } }
@@ -4015,10 +4037,12 @@ async function renderLiga() {
   const M = L.members || {}, nm = uid => M[uid] ? M[uid].name : 'Bot';
   const face = uid => M[uid] ? (M[uid].hero ? heroCard(HERO(M[uid].hero), 'xs') : (M[uid].photo ? `<img class="lgph" src="${esc(M[uid].photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="lgph lgini">${esc((M[uid].name || '?')[0].toUpperCase())}</span>`)) : '<span class="lgbot">🤖</span>';
   const tabla = ligaTabla(L);
+  const esn = uid => (M[uid] && M[uid].sk && M[uid].sk.esc && typeof escSVG === 'function' ? escSVG(M[uid].sk.esc, 14) + ' ' : '') + esc(nm(uid));
+  if (L.status === 'terminada' && typeof progLigaChamp === 'function') progLigaChamp(id, L);
   $('#setup').hidden = false; $('#game').hidden = true; $('#hNew').hidden = true;
   const fechas = arrOf(L.fechas).map((f, fi) => `<div class="lgfecha"><h4>Fecha ${fi + 1}</h4>${arrOf(f.mesas).map((m, mi) => {
     m.players = arrOf(m.players); const mineT = m.players.includes(me);
-    return `<div class="lgmesa ${mineT ? 'mine' : ''}"><span class="lgm">Mesa ${mi + 1}</span><span class="lgps">${m.players.map(u => `<span class="lgp">${face(u)}${esc(nm(u))}${m.result && m.result[u] ? ` <b>${m.result[u].pts}</b>` : ''}</span>`).join('')}</span>
+    return `<div class="lgmesa ${mineT ? 'mine' : ''}"><span class="lgm">Mesa ${mi + 1}</span><span class="lgps">${m.players.map(u => `<span class="lgp">${face(u)}${esn(u)}${m.result && m.result[u] ? ` <b>${m.result[u].pts}</b>` : ''}</span>`).join('')}</span>
       <span class="lgst" data-room="${m.room}">${m.result ? 'terminada' : '…'}</span>${!m.result && mineT ? `<button class="btn sm red" data-act="olopen" data-code="${m.room}">Jugar</button>` : `<button class="btn sm alt" data-act="olopen" data-code="${m.room}">Ver</button>`}</div>`;
   }).join('')}</div>`).join('');
   const hero = isMember && M[me].hero;
@@ -4026,7 +4050,7 @@ async function renderLiga() {
     <p class="note">${L.status === 'abierta' ? 'Inscripción abierta' : L.status === 'terminada' ? 'Liga terminada' : 'Jugando la fecha ' + ((L.cur || 0) + 1) + ' de 3'} · Reglas: ${Object.keys(L.rules.rev || {}).length ? Object.keys(L.rules.rev).map(k => REV_RULES[k].n).join(', ') : 'clásicas'}</p>
     <div class="oljoin"><input readonly value="${esc(ligaLink(id))}" id="ollink"><button class="btn" data-act="olcopy">Copiar</button><button class="btn red" data-act="lgshare">Compartir</button></div>
     ${L.status === 'terminada' && tabla.length ? `<div class="lgchamp">${face(tabla[0].uid)}<div><small>Campeón</small><b>${esc(nm(tabla[0].uid))}</b> con ${tabla[0].pts} puntos</div></div>` : ''}
-    <h3>Tabla</h3><table class="lgtab"><thead><tr><th>#</th><th>Jugador</th><th>PJ</th><th>PG</th><th>Pts</th></tr></thead><tbody>${tabla.map((x, i) => `<tr class="${x.uid === me ? 'me' : ''}"><td>${i + 1}</td><td class="lgn">${face(x.uid)}${esc(nm(x.uid))}</td><td>${x.pj}</td><td>${x.pg}</td><td><b>${x.pts}</b></td></tr>`).join('')}</tbody></table>
+    <h3>Tabla</h3><table class="lgtab"><thead><tr><th>#</th><th>Jugador</th><th>PJ</th><th>PG</th><th>Pts</th></tr></thead><tbody>${tabla.map((x, i) => `<tr class="${x.uid === me ? 'me' : ''}"><td>${i + 1}</td><td class="lgn">${face(x.uid)}${esn(x.uid)}</td><td>${x.pj}</td><td>${x.pg}</td><td><b>${x.pts}</b></td></tr>`).join('')}</tbody></table>
     ${L.status === 'abierta' ? (isMember
       ? `<p>Ya estás anotado. ${owner ? 'Cuando estén todos, empezá la liga (mínimo 2 jugadores).' : 'Esperá a que quien creó la liga la empiece.'}</p>
          <div class="lghero"><span>Tu héroe para la liga:</span>${HEROES.map(h => `<button class="hsel ${hero === h.id ? 'on' : ''}" data-act="lghero" data-h="${h.id}" aria-label="${esc(h.name)}">${heroCard(h, 'xs')}</button>`).join('')}</div>
@@ -4044,7 +4068,7 @@ async function renderLiga() {
 }
 async function ligaSign() {
   const u = NET.user, id = NET.ligaId;
-  await NET.fb.runTransaction(lref(id, 'members/' + u.uid), cur => cur || { name: (u.displayName || 'Jugador').split(' ')[0], photo: u.photoURL || '', hero: null, t: Date.now() });
+  await NET.fb.runTransaction(lref(id, 'members/' + u.uid), cur => cur || { name: (u.displayName || 'Jugador').split(' ')[0], photo: u.photoURL || '', hero: null, t: Date.now(), sk: (typeof mySkin === 'function' ? mySkin() : null), xc: (typeof myExtraCol === 'function' ? myExtraCol() : -1) });
   await NET.fb.set(uref('leagues/' + id), Date.now());
 }
 // arma y crea las salas de una fecha (lo hace un solo celular gracias a la transacción)
@@ -4056,16 +4080,17 @@ async function ligaCrearFecha(id, fi) {
     const code = newCode();
     const players = tb.slice();
     while (players.length < 3) players.push(null); // solo una liga de 2 se completa con un bot; las mesas de 3 se juegan entre humanos
-    const usedH = new Set(), cols = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - .5);
+    const usedH = new Set(), usedX = new Set(), cols = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - .5);
     const seats = players.map((uid, k) => {
       const m = uid ? L.members[uid] : null;
       let h = m && m.hero && !usedH.has(m.hero) ? m.hero : null;
       if (!h) { const wanted = new Set(tb.map(u => u && L.members[u] && L.members[u].hero).filter(Boolean)); h = HEROES.map(x => x.id).filter(x => !usedH.has(x) && !wanted.has(x)).sort(() => Math.random() - .5)[0] || HEROES.map(x => x.id).find(x => !usedH.has(x)); }
       usedH.add(h);
-      return uid ? { name: m.name, col: cols[k], bot: false, lvl: 3, hero: h, pid: uid } : { name: HERO(h).name, col: cols[k], bot: true, lvl: 4, hero: h, pid: null };
+      let col = cols[k]; if (uid && m.xc >= 6 && !usedX.has(m.xc)) { col = m.xc; usedX.add(m.xc); }
+      return uid ? { name: m.name, col, bot: false, lvl: 3, hero: h, pid: uid, sk: m.sk || null } : { name: HERO(h).name, col: cols[k], bot: true, lvl: 4, hero: h, pid: null };
     }).sort(() => Math.random() - .5);
     const R = L.rules || {};
-    mk({ players: seats.map(x => ({ name: x.name, col: x.col, bot: x.bot, lvl: x.lvl, hero: x.hero, pid: x.pid })), defensive: R.defensive !== false, noDes: !!R.noDes, rounds: R.rounds !== false, rev: R.rev || {} });
+    mk({ players: seats.map(x => ({ name: x.name, col: x.col, bot: x.bot, lvl: x.lvl, hero: x.hero, pid: x.pid, sk: x.sk || null })), defensive: R.defensive !== false, noDes: !!R.noDes, rounds: R.rounds !== false, rev: R.rev || {} });
     G.liga = { id, f: fi, m: mesas.length }; G.turnT = Date.now();
     const st = packG();
     await NET.fb.set(rref(code), { meta: { seats, host: L.owner, rules: R, league: { id, f: fi, m: mesas.length }, created: Date.now() }, state: st, ver: 1, t: Date.now(), cur: G.cur, phase: G.phase });
@@ -4108,16 +4133,504 @@ Object.assign(ACTS, {
 });
 function confirmLiga() { return Object.keys(NET.liga.members || {}).length >= 2; }
 
+/* ===================== Progreso: niveles, logros y desbloqueables ===================== */
+// colores extra (se desbloquean con nivel). Ningún objetivo secreto pide destruirlos.
+COLS.push(
+  { k: 'blanco', n: 'Blanco', h: '#f2efe6', tx: '#1d2731', x: 1 },
+  { k: 'celeste', n: 'Celeste', h: '#6fb7e6', tx: '#10283a', x: 1 },
+  { k: 'cogollo', n: 'Verde cogollo', h: '#7cbf3a', tx: '#13260a', x: 1 },
+  { k: 'naranja', n: 'Naranja', h: '#e7792b', tx: '#ffffff', x: 1 },
+  { k: 'violeta', n: 'Violeta', h: '#7a4bc2', tx: '#ffffff', x: 1 },
+  { k: 'dorado', n: 'Dorado', h: '#d4a93a', tx: '#2a1d05', x: 1 }
+);
+const BASECOLS = 6;
+const PMAX = 30;
+const lvNeed = L => 100 + 25 * (L - 1);
+function pLvOf(xp) { let L = 1, acc = 0; while (L < PMAX && xp >= acc + lvNeed(L)) { acc += lvNeed(L); L++; } return { L, into: xp - acc, need: L < PMAX ? lvNeed(L) : 0 }; }
+
+/* ---------- Catálogo ---------- */
+const SKIN = {
+  col: { n: 'Color de tus ejércitos', items: [
+    { id: '', n: 'Elegir en cada partida', lv: 1 },
+    { id: 6, n: 'Blanco', lv: 2 }, { id: 7, n: 'Celeste', lv: 4 }, { id: 8, n: 'Verde cogollo', lv: 7 },
+    { id: 9, n: 'Naranja', lv: 10 }, { id: 10, n: 'Violeta', lv: 13 }, { id: 11, n: 'Dorado', lv: 20 }] },
+  f: { n: 'Fichas', items: [
+    { id: 'clasica', n: 'Clásica', lv: 1 }, { id: 'escudo', n: 'Escudo', lv: 3 }, { id: 'chala', n: 'Chala', lv: 5 },
+    { id: 'estrella', n: 'Estrella', lv: 6 }, { id: 'mate', n: 'Mate', lv: 8 }, { id: 'cogollo', n: 'Cogollo', lv: 9 },
+    { id: 'calavera', n: 'Calavera', lv: 12 }, { id: 'corona', n: 'Corona', lv: 18 }, { id: 'faso', n: 'Faso', lv: 22 }] },
+  d: { n: 'Dados', items: [
+    { id: '', n: 'De tu color', lv: 1 }, { id: 'madera', n: 'Madera', lv: 6 }, { id: 'hueso', n: 'Hueso', lv: 11 },
+    { id: 'cannabico', n: 'Cannábico', lv: 14 }, { id: 'humo', n: 'Humo', lv: 16 }, { id: 'fuego', n: 'Fuego', lv: 17 },
+    { id: 'oro', n: 'Oro', lv: 25 }, { id: 'neon', n: 'Neón', lv: 27 }] },
+  m: { n: 'Marco del héroe', items: [
+    { id: '', n: 'Sin marco', lv: 1 }, { id: 'bronce', n: 'Bronce', lv: 8 }, { id: 'plata', n: 'Plata', lv: 15 },
+    { id: 'humo', n: 'Humo verde', lv: 19 }, { id: 'oro', n: 'Oro', lv: 24 }, { id: 'hojas', n: 'Corona de hojas', lv: 30 },
+    { id: 'leyenda', n: 'Leyenda de los Ocho', ach: 'cap8' }] },
+  bg: { n: 'Fondo del mapa', items: [
+    { id: '', n: 'Océano clásico', lv: 1 }, { id: 'perg', n: 'Pergamino', lv: 3 }, { id: 'noche', n: 'Noche', lv: 11 },
+    { id: 'militar', n: 'Mapa militar', lv: 16 }, { id: 'fuma', n: 'Verde fumanchero', lv: 21 }] },
+  t: { n: 'Título', items: [
+    { id: '', n: 'Sin título', lv: 1 }, { id: 'Recluta', n: 'Recluta', lv: 1 }, { id: 'Soldado raso', n: 'Soldado raso', lv: 2 },
+    { id: 'El Estratega', n: 'El Estratega', lv: 10 }, { id: 'Maestro Cultivador', n: 'Maestro Cultivador', lv: 23 },
+    { id: 'Señor del Humo', n: 'Señor del Humo', lv: 28 }, { id: 'Leyenda Viva', n: 'Leyenda Viva', lv: 29 },
+    { id: 'Mariscal de Campo', n: 'Mariscal de Campo', ach: 'mariscal' }, { id: 'Generalísimo', n: 'Generalísimo', ach: 'generalisimo' },
+    { id: 'Fumanchero de Guerra', n: 'Fumanchero de Guerra', ach: 'fumanchero' }, { id: 'El de las 4:20', n: 'El de las 4:20', ach: 'cuatroveinte' },
+    { id: 'Conquistador del Mundo', n: 'Conquistador del Mundo', ach: 'mundo' }, { id: 'Campeón de Liga', n: 'Campeón de Liga', ach: 'campeon' },
+    { id: 'Leyenda de los Ocho', n: 'Leyenda de los Ocho', ach: 'cap8' }] },
+  x: { n: 'Efecto al conquistar', items: [
+    { id: '', n: 'Ninguno', lv: 1 }, { id: 'humo', n: 'Humo', lv: 4 }, { id: 'chispas', n: 'Chispas', lv: 9 },
+    { id: 'hojas', n: 'Hojas', lv: 14 }, { id: 'fuego', n: 'Fuego', lv: 19 }, { id: 'confeti', n: 'Confeti', lv: 26 }] },
+};
+const SKCATS = ['col', 'f', 'd', 'm', 'x', 't', 'bg'];
+// escudo propio: diseño + dos colores
+const ESC_PAT = [['liso', 'Liso'], ['franja', 'Franja'], ['banda', 'Banda'], ['bastones', 'Bastones'], ['mitades', 'Mitades'], ['cuartos', 'Cuartos'], ['v', 'Ve'], ['aro', 'Aro'], ['cruz', 'Cruz'], ['borde', 'Borde']];
+const ESC_COL = ['#c8102e', '#ffffff', '#003a8c', '#f2c200', '#111111', '#6cace4', '#00843d', '#7a1f3d', '#ff7a00', '#5b2a86', '#8a8d8f', '#e8d3a2'];
+
+/* ---------- Logros ---------- */
+const ACH = [
+  ['primera', 'Primera victoria', 'Ganá una partida.', 100],
+  ['veterano', 'Veterano', 'Jugá 10 partidas completas.', 100],
+  ['curtido', 'Curtido en mil batallas', 'Jugá 50 partidas completas.', 300],
+  ['conq100', 'Conquistador', 'Conquistá 100 países en total.', 150],
+  ['conq500', 'Señor de la guerra', 'Conquistá 500 países en total.', 300],
+  ['blitz', 'Blitzkrieg', 'Conquistá 6 países en un mismo turno.', 100],
+  ['cazador', 'Cazador', 'Eliminá a un jugador.', 100],
+  ['extermin', 'Exterminador', 'Eliminá a 10 jugadores en total.', 250],
+  ['mundo', 'El mundo es mío', 'Ganá conquistando los 50 países.', 200],
+  ['secreto', 'Misión cumplida', 'Ganá cumpliendo tu objetivo secreto.', 150],
+  ['david', 'David contra Goliat', 'Ganá un ataque tirando 1 dado contra 3.', 80],
+  ['muralla', 'La muralla', 'Con 1 ejército, rechazá un ataque de 3 dados.', 80],
+  ['comerciante', 'Comerciante', 'Hacé 3 canjes en una misma partida.', 100],
+  ['misiles', 'Lluvia de misiles', 'Tirá 10 misiles en total.', 120],
+  ['remontada', 'Remontada', 'Ganá una partida después de haber quedado con 5 países o menos.', 200],
+  ['relampago', 'Relámpago', 'Ganá una partida en menos de 8 rondas.', 150],
+  ['mariscal', 'Le ganaste al Mariscal', 'Ganá con un bot Mariscal en la mesa.', 200],
+  ['generalisimo', 'Más allá del Mariscal', 'Ganá con un bot Generalísimo en la mesa.', 300],
+  ['online', 'En red', 'Terminá una partida en línea.', 100],
+  ['liga', 'Liguero', 'Terminá una partida de liga.', 100],
+  ['campeon', 'Campeón de liga', 'Salí campeón de una liga.', 400],
+  ['cap4', 'Mitad de campaña', 'Ganá el capítulo 4 de la Campaña de los Ocho.', 200],
+  ['cap8', 'Leyenda de los Ocho', 'Terminá la Campaña de los Ocho.', 500],
+  ['estrellas', 'Perfeccionista', 'Conseguí 3 estrellas en los 8 capítulos.', 500],
+  ['pitada', 'Pegale una pitada', 'Tocá el botón 🌿 por primera vez.', 20],
+  ['fumanchero', 'Fumanchero', 'Pegate 100 pitadas con el botón 🌿.', 200],
+  ['cuatroveinte', '4:20', 'Jugá una partida a las 4:20 o a las 16:20.', 120],
+  ['humoblanco', 'Humo blanco', 'Ganá una partida usando la ficha de cogollo.', 120],
+];
+const ACHM = Object.fromEntries(ACH.map(a => [a[0], { id: a[0], n: a[1], d: a[2], xp: a[3] }]));
+
+/* ---------- Estado ---------- */
+const PROG = { d: null };
+function progBlank() { return { xp: 0, ach: {}, st: {}, eq: { col: '', f: 'clasica', d: '', m: '', bg: '', t: '', x: '', esc: '' }, ligas: {} }; }
+function progOn() { return !!(NET.user && PROG.d); }
+function progLv() { return PROG.d ? pLvOf(PROG.d.xp).L : 1; }
+function skUnlocked(it) { if (!PROG.d) return it.lv === 1 && !it.ach; if (it.ach) return !!PROG.d.ach[it.ach]; return progLv() >= it.lv; }
+function progLoad(v) {
+  const b = progBlank(); PROG.d = Object.assign(b, v || {}); PROG.d.eq = Object.assign(progBlank().eq, (v && v.eq) || {}); PROG.d.st = PROG.d.st || {}; PROG.d.ach = PROG.d.ach || {}; PROG.d.ligas = PROG.d.ligas || {};
+  applyViewPrefs();
+}
+let _ppT = 0;
+function progSave(now) {
+  if (!progOn() || !NET.db) return;
+  clearTimeout(_ppT);
+  const go = () => NET.fb.set(uref('prog'), PROG.d).catch(() => { });
+  if (now) go(); else _ppT = setTimeout(go, 1500);
+}
+function progReset() { PROG.d = null; applyViewPrefs(); }
+// lo que se lleva a la partida (lo ven los demás)
+function mySkin() {
+  if (!progOn()) return null;
+  const e = PROG.d.eq, ok = (c, id) => { const it = SKIN[c].items.find(x => x.id === id); return it && skUnlocked(it) ? id : ''; };
+  const L = pLvOf(PROG.d.xp).L;
+  return { f: ok('f', e.f) || 'clasica', d: ok('d', e.d), m: ok('m', e.m), t: ok('t', e.t), x: ok('x', e.x), esc: e.esc || '', lv: L };
+}
+function myExtraCol() { if (!progOn()) return -1; const c = PROG.d.eq.col; if (c === '' || c === undefined) return -1; const it = SKIN.col.items.find(x => x.id === +c); return it && skUnlocked(it) ? +c : -1; }
+function colsAvail() { return COLS.map((c, k) => k).filter(k => k < BASECOLS || k === myExtraCol()); }
+
+/* ---------- Sumar puntos y logros ---------- */
+function progToast(html, cls = '') {
+  const box = document.getElementById('ptoasts') || (() => { const d = document.createElement('div'); d.id = 'ptoasts'; document.body.appendChild(d); return d; })();
+  const t = document.createElement('div'); t.className = 'ptoast ' + cls; t.innerHTML = html; box.appendChild(t);
+  setTimeout(() => t.classList.add('on'), 20); setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 400); }, 4200);
+}
+function progAch(id) {
+  if (!progOn() || PROG.d.ach[id] || !ACHM[id]) return 0;
+  PROG.d.ach[id] = Date.now(); const a = ACHM[id];
+  progToast(`<i>🏆</i><div><small>Logro desbloqueado</small><b>${esc(a.n)}</b><span>+${a.xp} puntos</span></div>`, 'ach');
+  return a.xp;
+}
+function progAdd(xp, why) {
+  if (!progOn() || !xp) return;
+  const before = pLvOf(PROG.d.xp).L; PROG.d.xp += Math.round(xp); const after = pLvOf(PROG.d.xp).L;
+  if (why) progToast(`<i>⭐</i><div><small>${esc(why)}</small><b>+${Math.round(xp)} puntos</b></div>`, 'xp');
+  if (after > before) {
+    const un = []; for (const c of SKCATS) for (const it of SKIN[c].items) if (!it.ach && it.lv > before && it.lv <= after) un.push(SKIN[c].n.replace(/^Color de tus ejércitos$/, 'Color') + ': ' + it.n);
+    setTimeout(() => progToast(`<i>🎖️</i><div><small>¡Subiste de nivel!</small><b>Nivel ${after}</b>${un.length ? `<span>Desbloqueaste ${esc(un.slice(0, 3).join(' · '))}${un.length > 3 ? ' y ' + (un.length - 3) + ' cosas más' : ''}</span>` : ''}</div>`, 'lv'), 600);
+    setTimeout(() => { if (typeof sfx === 'function') sfx('inc'); }, 600);
+  }
+  progSave(); renderMenuCard();
+}
+function stInc(k, n = 1) { PROG.d.st[k] = (PROG.d.st[k] || 0) + n; return PROG.d.st[k]; }
+function progMyIdx() { if (!G || !NET.user) return -1; return G.P.findIndex(p => p.pid === NET.user.uid); }
+// se llama al terminar cada partida
+function progGameEnd() {
+  if (!progOn() || !G || G.phase !== 'over' || G.inSim) return;
+  const key = G.gid || (G.turnNo + ':' + G.winner + ':' + G.P.map(p => p.name).join());
+  if (PROG.d.lastG === key) return; PROG.d.lastG = key;
+  const me = progMyIdx(); if (me < 0) return;
+  const p = G.P[me], ms = (G.ms && G.ms[me]) || {}, won = G.winner === me;
+  const order = typeof standings === 'function' ? standings() : [], pos = order.indexOf(me);
+  let xp = 20 + (won ? 60 : pos === 1 ? 20 : pos === 2 ? 10 : 0) + Math.min(30, ms.conq || 0);
+  const bots = G.P.filter(q => q.bot), maxB = bots.reduce((m, q) => Math.max(m, q.dlvl || 3), 0);
+  let mult = bots.length ? [1, 0.5, 0.7, 0.9, 1.1, 1.3, 1.6][maxB] || 1 : 1, why = 'Partida terminada';
+  if (G.liga) { mult *= 2; why = 'Partida de liga'; } else if (G.online) { mult *= 1.5; why = 'Partida en línea'; } else if (G.story) { mult *= 1.5; why = 'Campaña'; }
+  xp *= mult;
+  // estadísticas
+  stInc('games'); if (won) stInc('wins'); const conq = stInc('conq', ms.conq || 0), el = stInc('elim', ms.elim || 0), mi = stInc('mis', ms.mis || 0);
+  if (G.online) stInc('online'); if (G.liga) stInc('liga');
+  const why2 = (G.hist && G.hist.length && (G.hist[G.hist.length - 1].ev.find(e => e.k === 'win') || {}).why) || '';
+  if (won) xp += progAch('primera');
+  if (PROG.d.st.games >= 10) xp += progAch('veterano');
+  if (PROG.d.st.games >= 50) xp += progAch('curtido');
+  if (conq >= 100) xp += progAch('conq100');
+  if (conq >= 500) xp += progAch('conq500');
+  if ((ms.maxT || 0) >= 6) xp += progAch('blitz');
+  if ((ms.elim || 0) >= 1) xp += progAch('cazador');
+  if (el >= 10) xp += progAch('extermin');
+  if (mi >= 10) xp += progAch('misiles');
+  if (ms.david) xp += progAch('david');
+  if (ms.resist) xp += progAch('muralla');
+  if ((ms.tr || 0) >= 3) xp += progAch('comerciante');
+  if (won && /50 países/.test(why2)) xp += progAch('mundo');
+  if (won && /objetivo/.test(why2)) xp += progAch('secreto');
+  if (won && ms.low) xp += progAch('remontada');
+  if (won && G.turnNo < 8 * G.P.length) xp += progAch('relampago');
+  if (won && bots.some(q => (q.dlvl || 3) >= 5)) xp += progAch('mariscal');
+  if (won && bots.some(q => (q.dlvl || 3) >= 6)) xp += progAch('generalisimo');
+  if (G.online) xp += progAch('online');
+  if (G.liga) xp += progAch('liga');
+  if (won && p.sk && p.sk.f === 'cogollo') xp += progAch('humoblanco');
+  progAdd(xp, why + (won ? ' · ¡ganaste!' : ''));
+  progSave(true);
+}
+// durante la partida: récords que no quedan en el resumen final
+function progTick() {
+  if (!progOn() || !G || G.phase !== 'play') return;
+  const d = new Date(), h = d.getHours(), m = d.getMinutes();
+  if ((h === 4 || h === 16) && m >= 20 && m < 30) { const x = progAch('cuatroveinte'); if (x) progAdd(x); }
+  const me = progMyIdx(); if (me < 0) return;
+  if (G.turnNo > G.P.length * 2 && G.P[me].alive && cnt(me) <= 5) { G.ms = G.ms || {}; G.ms[me] = G.ms[me] || {}; G.ms[me].low = 1; }
+}
+function progStory(ch, stars, st) {
+  if (!progOn()) return;
+  let xp = 0;
+  if (ch >= 3) xp += progAch('cap4');
+  if (st && st.done) xp += progAch('cap8');
+  if (st && st.ch && st.ch.every(c => c.stars >= 3)) xp += progAch('estrellas');
+  xp += 40 * stars;
+  progAdd(xp, 'Capítulo ' + (ch + 1) + ' ganado');
+}
+function progPitada() {
+  if (!progOn()) return;
+  const n = stInc('pit'); let xp = progAch('pitada'); if (n >= 100) xp += progAch('fumanchero');
+  if (xp) progAdd(xp); else progSave();
+}
+function progLigaChamp(id, L) {
+  if (!progOn() || !L || L.status !== 'terminada' || PROG.d.ligas[id]) return;
+  const tab = typeof ligaTabla === 'function' ? ligaTabla(L) : null; if (!tab || !tab.length) return;
+  PROG.d.ligas[id] = 1;
+  if (tab[0].uid === NET.user.uid) { const xp = progAch('campeon') + 300; progAdd(xp, '¡Campeón de la liga ' + (L.name || '') + '!'); }
+  else progSave();
+}
+
+/* ---------- Dibujos: fichas, escudos ---------- */
+function leafPath(sc = 1) {
+  // chala de 7 hojitas
+  const L = [[-90, 15], [-55, 13], [-125, 13], [-22, 10], [-158, 10], [12, 6.5], [-192, 6.5]];
+  let d = '';
+  for (const [a, len] of L) {
+    const r = a * Math.PI / 180, ux = Math.cos(r), uy = Math.sin(r), px = -uy, py = ux, w = len * 0.5, bx = 0, by = 5;
+    const tx = bx + ux * len * sc, ty = by + uy * len * sc;
+    const m1x = bx + ux * len * .45 * sc + px * w, m1y = by + uy * len * .45 * sc + py * w, m2x = bx + ux * len * .45 * sc - px * w, m2y = by + uy * len * .45 * sc - py * w;
+    d += `M${bx},${by} Q${m1x.toFixed(1)},${m1y.toFixed(1)} ${tx.toFixed(1)},${ty.toFixed(1)} Q${m2x.toFixed(1)},${m2y.toFixed(1)} ${bx},${by}Z`;
+  }
+  return d;
+}
+const FICHA = {
+  clasica: f => `<circle class="tk" r="16" fill="${f}"/>`,
+  escudo: f => `<path class="tk" d="M-15,-16 H15 V1 Q15,12 0,19 Q-15,12 -15,1 Z" fill="${f}"/>`,
+  estrella: f => `<path class="tk" d="${starD(19, 9.5, 5)}" fill="${f}"/>`,
+  chala: f => `<g><path d="M0,5 V20" stroke="#1d1a14" stroke-width="3"/><path class="tk" d="${leafPath(1.7)}" fill="${f}"/><circle r="9.6" cy="1" fill="${f}"/></g>`,
+  cogollo: f => `<g><path class="tk" d="M0,-20 C9,-15 15,-6 13,4 C12,12 6,17 0,19 C-6,17 -12,12 -13,4 C-15,-6 -9,-15 0,-20Z" fill="${f}"/><path d="M-8,-9 q3,-3 6,-1 M5,-11 q3,1 3,4 M-11,4 q2,-3 5,-2 M8,6 q2,-3 4,-1 M-4,13 q2,-2 4,0" stroke="#e8792b" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M-13,6 L-20,10 L-12,11Z M13,6 L20,10 L12,11Z" fill="${f}" stroke="#1d1a14" stroke-width="1.6"/></g>`,
+  mate: f => `<g><path d="M6,-14 L13,-25" stroke="#c9ccd0" stroke-width="3.2" stroke-linecap="round"/><path class="tk" d="M-10,-13 H10 Q17,-5 16,5 Q14,18 0,19 Q-14,18 -16,5 Q-17,-5 -10,-13Z" fill="${f}"/><path d="M-11,-12 H11" stroke="#1d1a14" stroke-width="2.4"/></g>`,
+  calavera: f => `<g><path class="tk" d="M0,-18 C11,-18 17,-10 17,-1 C17,6 13,9 11,11 V16 H-11 V11 C-13,9 -17,6 -17,-1 C-17,-10 -11,-18 0,-18Z" fill="${f}"/><circle cx="-7" cy="8" r="2.6" fill="#1d1a14" opacity=".8"/><circle cx="7" cy="8" r="2.6" fill="#1d1a14" opacity=".8"/><path d="M-4,16 V12 M0,16 V12 M4,16 V12" stroke="#1d1a14" stroke-width="1.4"/></g>`,
+  corona: f => `<path class="tk" d="M-17,15 L-17,-8 L-9,1 L0,-16 L9,1 L17,-8 L17,15 Z" fill="${f}"/>`,
+  faso: f => `<g transform="rotate(-35)"><path class="tk" d="M-22,-7 L19,-11 L19,11 L-22,7 Z" fill="${f}"/><path d="M19,-11 L25,-9 L25,9 L19,11Z" fill="#e8792b" stroke="#1d1a14" stroke-width="1.6"/><path d="M27,-6 q4,-6 0,-12 M29,0 q5,-8 1,-16" stroke="#9aa0a6" stroke-width="1.4" fill="none" opacity=".8"/></g>`,
+};
+function starD(R, r, n) { let d = ''; for (let i = 0; i < 2 * n; i++) { const a = -Math.PI / 2 + i * Math.PI / n, q = i % 2 ? r : R; d += (i ? 'L' : 'M') + (Math.cos(a) * q).toFixed(1) + ',' + (Math.sin(a) * q + 2).toFixed(1); } return d + 'Z'; }
+function fichaSVG(id, fill) { return (FICHA[id] || FICHA.clasica)(fill); }
+function fichaIcon(id, col, size = 44) { const c = COLS[col] || COLS[0]; return `<svg viewBox="-27 -27 54 54" width="${size}" height="${size}" class="ficon">${fichaSVG(id, c.h).replace(/class="tk"/g, 'class="tk" stroke="#1d1a14" stroke-width="2.2"')}<text y="5" text-anchor="middle" font-size="14" font-weight="700" fill="${c.tx}">7</text></svg>`; }
+function escSVG(code, size = 22) {
+  if (!code) return '';
+  const [pat, a, b] = code.split(':'), A = ESC_COL[+a] || '#c8102e', B = ESC_COL[+b] || '#ffffff';
+  const sh = 'M2,2 H38 V22 Q38,38 20,46 Q2,38 2,22 Z', id = 'e' + Math.random().toString(36).slice(2, 7);
+  let inner = '';
+  if (pat === 'franja') inner = `<rect x="0" y="16" width="40" height="12" fill="${B}"/>`;
+  else if (pat === 'banda') inner = `<path d="M-4,8 L8,-4 L46,34 L34,46Z" fill="${B}"/>`;
+  else if (pat === 'bastones') inner = [6, 18, 30].map(x => `<rect x="${x}" y="0" width="6" height="48" fill="${B}"/>`).join('');
+  else if (pat === 'mitades') inner = `<rect x="20" y="0" width="20" height="48" fill="${B}"/>`;
+  else if (pat === 'cuartos') inner = `<rect x="20" y="0" width="20" height="22" fill="${B}"/><rect x="0" y="22" width="20" height="26" fill="${B}"/>`;
+  else if (pat === 'v') inner = `<path d="M2,2 L20,26 L38,2 L38,12 L20,36 L2,12Z" fill="${B}"/>`;
+  else if (pat === 'aro') inner = `<circle cx="20" cy="22" r="10" fill="none" stroke="${B}" stroke-width="5"/>`;
+  else if (pat === 'cruz') inner = `<rect x="16" y="0" width="8" height="48" fill="${B}"/><rect x="0" y="14" width="40" height="8" fill="${B}"/>`;
+  else if (pat === 'borde') inner = `<path d="${sh}" fill="none" stroke="${B}" stroke-width="7"/>`;
+  return `<svg class="escudo" viewBox="0 0 40 48" width="${size}" height="${Math.round(size * 1.2)}" aria-hidden="true"><defs><clipPath id="${id}"><path d="${sh}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="40" height="48" fill="${A}"/>${inner}</g><path d="${sh}" fill="none" stroke="#1d1a14" stroke-width="2.2"/></svg>`;
+}
+
+/* ---------- Efectos de conquista ---------- */
+function conqFx(c, kind) {
+  if (!kind || document.hidden) return;
+  const box = $('#mapbox'), node = document.querySelector(`#gnodes g.cn[data-c="${c}"] .tk`); if (!box || !node) return;
+  const br = box.getBoundingClientRect(), r = node.getBoundingClientRect(), cx = r.left + r.width / 2 - br.left, cy = r.top + r.height / 2 - br.top;
+  const N = { humo: 9, chispas: 16, hojas: 10, fuego: 12, confeti: 22 }[kind] || 10;
+  const glyph = { hojas: '🍃', fuego: '🔥' }[kind];
+  for (let i = 0; i < N; i++) {
+    const el = document.createElement('i'); el.className = 'cfx ' + kind;
+    const a = Math.random() * Math.PI * 2, dist = 18 + Math.random() * 38;
+    el.style.left = cx + 'px'; el.style.top = cy + 'px';
+    el.style.setProperty('--dx', (Math.cos(a) * dist).toFixed(0) + 'px'); el.style.setProperty('--dy', (kind === 'humo' || kind === 'fuego' ? -30 - Math.random() * 40 : Math.sin(a) * dist).toFixed(0) + 'px');
+    el.style.setProperty('--d', (0.7 + Math.random() * 0.8).toFixed(2) + 's'); el.style.animationDelay = (Math.random() * 0.25).toFixed(2) + 's';
+    if (kind === 'confeti') el.style.background = ['#e6b52c', '#c8372d', '#2f6fb8', '#3b9a55', '#b8338f'][i % 5];
+    if (glyph) el.textContent = glyph;
+    box.appendChild(el); setTimeout(() => el.remove(), 2000);
+  }
+}
+
+/* ---------- Preferencias del dispositivo (configuración) ---------- */
+const PREF = Object.assign({ phase: true, spd: 1 }, (() => { try { return JSON.parse(localStorage.getItem('teg-prefs') || '{}'); } catch (e) { return {}; } })());
+function prefSave() { try { localStorage.setItem('teg-prefs', JSON.stringify(PREF)); } catch (e) { } }
+function applyViewPrefs() {
+  const bg = progOn() && skUnlocked(SKIN.bg.items.find(x => x.id === PROG.d.eq.bg) || SKIN.bg.items[0]) ? PROG.d.eq.bg : '';
+  const m = document.getElementById('mapbox'); if (m) { m.className = m.className.replace(/\bbg-\w+/g, '').trim(); if (bg) m.classList.add('bg-' + bg); }
+}
+
+/* ---------- Menú principal ---------- */
+function lvBar(small) {
+  if (!progOn()) return '';
+  const v = pLvOf(PROG.d.xp), pct = v.need ? Math.round(v.into / v.need * 100) : 100;
+  return `<div class="lvbar ${small ? 'sm' : ''}"><b class="lvn">Nv ${v.L}</b><div class="bar"><i style="width:${pct}%"></i></div><small>${v.need ? v.into + ' / ' + v.need : 'Nivel máximo'}</small></div>`;
+}
+function menuCardHTML() {
+  if (typeof authReady === 'function' && !authReady()) return `<div class="mcard"><span class="note">Cargando tu cuenta…</span></div>`;
+  if (!NET.user) return `<div class="mcard guest"><div><b>Sumá nivel y desbloqueá fichas</b><span>Entrá con Google para ganar puntos, completar logros y guardar tu campaña en la nube.</span></div><button class="btn red" data-act="login">Entrar con Google</button></div>`;
+  const sk = mySkin() || {}, e = PROG.d ? PROG.d.eq.esc : '';
+  return `<div class="mcard"><div class="mav">${NET.user.photoURL ? `<img src="${esc(NET.user.photoURL)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc((NET.user.displayName || '?')[0])}</span>`}${e ? `<span class="mesc">${escSVG(e, 20)}</span>` : ''}</div>
+    <div class="mwho"><b>${esc(NET.user.displayName || 'Jugador')}</b>${sk.t ? `<em>«${esc(sk.t)}»</em>` : ''}${PROG.d ? lvBar() : '<small class="note">Cargando progreso…</small>'}</div>
+    <button class="btn sm alt" data-act="logout" title="Salir de la cuenta">Salir</button></div>`;
+}
+function renderMenuCard() { const el = document.querySelector('.menu .mcardbox'); if (el) el.innerHTML = menuCardHTML(); }
+function renderMenu() {
+  UI.scr = 'menu';
+  const saved = loadSave(), st = storyLoad();
+  const btn = (act, ic, t, s, extra = '') => `<button class="mbtn ${extra}" data-act="${act}"><i>${ic}</i><b>${t}</b><span>${s}</span></button>`;
+  $('#setup').innerHTML = `<div class="menu">
+    <div class="mhero" aria-hidden="true">${HEROES.map((h, i) => `<span style="--i:${i}">${heroCard(h, 'xs')}</span>`).join('')}</div>
+    <div class="mlogo"><div class="emblems" aria-hidden="true"><span>${ICON.g}</span><span>${ICON.b}</span><span>${ICON.c}</span></div><h2>T.E.G. Virtual</h2><p>Plan Táctico y Estratégico de la Guerra</p></div>
+    <div class="mcardbox">${menuCardHTML()}</div>
+    ${saved && saved.phase && saved.phase !== 'over' ? `<button class="mcont" data-act="resume"><b>▶ Continuar partida</b><span>${saved.n} jugadores · turno ${saved.turnNo}</span></button>` : ''}
+    <div class="mgrid">
+      ${btn('mplay', '⚔️', 'Jugar', 'Partida libre contra bots o amigos en este dispositivo', 'main')}
+      ${btn('stopen', '📜', 'Campaña', st ? 'Seguir la Campaña de los Ocho' : 'La Campaña de los Ocho: 8 capítulos')}
+      ${btn('olpanel', '🌐', 'En línea', 'Salas con amigos, cada uno desde su celular')}
+      ${btn('lgpanel', '🏆', 'Ligas', 'Torneo de 3 fechas con tu grupo')}
+      ${btn('mach', '🎖️', 'Logros', progOn() ? Object.keys(PROG.d.ach).length + ' de ' + ACH.length + ' logros' : 'Niveles, puntos y logros')}
+      ${btn('mskin', '🎨', 'Personalizar', 'Fichas, colores, dados, marcos y escudo')}
+      ${btn('mcfg', '⚙️', 'Configuración', 'Sonido, velocidad, carteles y cuenta')}
+      ${btn('help', '📖', 'Reglas', 'Reglamento completo')}
+    </div></div>`;
+}
+function backBar(t) { return `<div class="backbar"><button class="btn sm alt" data-act="mhome">← Menú</button><h2>${t}</h2></div>`; }
+
+/* ---------- Pantalla de logros ---------- */
+function renderAch() {
+  UI.scr = 'ach';
+  if (!progOn()) { $('#setup').innerHTML = `<div class="sheet">${backBar('Logros')}<div class="mcard guest" style="margin-top:14px"><div><b>Necesitás entrar con tu cuenta</b><span>Los puntos, niveles y logros se guardan en tu cuenta de Google.</span></div><button class="btn red" data-act="login">Entrar con Google</button></div></div>`; return; }
+  const v = pLvOf(PROG.d.xp), got = ACH.filter(a => PROG.d.ach[a[0]]).length, s = PROG.d.st;
+  const next = []; for (const c of SKCATS) for (const it of SKIN[c].items) if (!it.ach && it.lv > v.L) next.push({ lv: it.lv, t: SKIN[c].n, n: it.n });
+  next.sort((a, b) => a.lv - b.lv);
+  $('#setup').innerHTML = `<div class="sheet">${backBar('Logros')}
+    <div class="achtop">${lvBar()}<p class="note">Sumás puntos al terminar cada partida (más si ganás, contra bots difíciles, en línea, en liga o en la campaña) y con cada logro.</p>
+      <div class="stats"><span><b>${s.games || 0}</b>partidas</span><span><b>${s.wins || 0}</b>victorias</span><span><b>${s.conq || 0}</b>países conquistados</span><span><b>${s.elim || 0}</b>eliminados</span><span><b>${s.pit || 0}</b>pitadas</span></div></div>
+    ${next.length ? `<h3>Próximos desbloqueos</h3><div class="nextul">${next.slice(0, 6).map(x => `<span><b>Nv ${x.lv}</b> ${esc(x.t)}: ${esc(x.n)}</span>`).join('')}</div>` : ''}
+    <h3>Logros · ${got} de ${ACH.length}</h3>
+    <div class="achgrid">${ACH.map(a => { const ok = !!PROG.d.ach[a[0]]; return `<div class="achc ${ok ? 'ok' : ''}"><i>${ok ? '🏆' : '🔒'}</i><div><b>${esc(a[1])}</b><span>${esc(a[2])}</span></div><em>+${a[3]}</em></div>`; }).join('')}</div>
+  </div>`;
+}
+
+/* ---------- Pantalla de personalizar ---------- */
+function renderSkins() {
+  UI.scr = 'skin';
+  if (!progOn()) { $('#setup').innerHTML = `<div class="sheet">${backBar('Personalizar')}<div class="mcard guest" style="margin-top:14px"><div><b>Necesitás entrar con tu cuenta</b><span>Las fichas, colores, dados y marcos se desbloquean subiendo de nivel con tu cuenta de Google.</span></div><button class="btn red" data-act="login">Entrar con Google</button></div></div>`; return; }
+  const e = PROG.d.eq, myC = myExtraCol() >= 0 ? myExtraCol() : 0, hero = HEROES[0];
+  const tile = (cat, it, prev) => { const ok = skUnlocked(it), on = String(e[cat]) === String(it.id);
+    return `<button class="sktile ${on ? 'on' : ''} ${ok ? '' : 'lock'}" ${ok ? `data-act="skeq" data-c="${cat}" data-v="${it.id}"` : 'disabled'} title="${esc(it.n)}">${prev}<b>${esc(it.n)}</b>${ok ? '' : `<small>${it.ach ? '🏆 ' + esc(ACHM[it.ach].n) : '🔒 Nivel ' + it.lv}</small>`}</button>`; };
+  const prev = {
+    col: it => it.id === '' ? '<span class="cprev any">?</span>' : `<span class="cprev" style="background:${COLS[it.id].h}"></span>`,
+    f: it => fichaIcon(it.id, myC, 52),
+    d: it => `<span class="die dz-${it.id} mini" style="--c:${COLS[myC].h};--t:${COLS[myC].tx}">${pipHTML(5)}</span>`,
+    m: it => `<span class="fr-${it.id} mprev">${heroCard(hero, 'xs', myC)}</span>`,
+    x: it => `<span class="xprev">${{ '': '—', humo: '💨', chispas: '✨', hojas: '🍃', fuego: '🔥', confeti: '🎉' }[it.id]}</span>`,
+    t: it => `<span class="tprev">${it.id ? '«' + esc(it.id) + '»' : '—'}</span>`,
+    bg: it => `<span class="bgprev bg-${it.id || 'clasico'}"><i></i></span>`,
+  };
+  const [ep, ea, eb] = (e.esc || 'liso:0:1').split(':');
+  $('#setup').innerHTML = `<div class="sheet skins">${backBar('Personalizar')}${lvBar(true)}
+    ${SKCATS.map(c => `<h3>${SKIN[c].n}</h3><div class="skgrid sk-${c}">${SKIN[c].items.map(it => tile(c, it, prev[c](it))).join('')}</div>`).join('')}
+    <h3>Tu escudo</h3><p class="note" style="margin:0 0 6px">Armalo con los colores de tu equipo. Se ve al lado de tu nombre en las partidas y en las ligas.</p>
+    <div class="escbuild"><div class="escbig">${escSVG(e.esc || 'liso:0:1', 70)}</div><div>
+      <div class="escrow">${ESC_PAT.map(([k, n]) => `<button class="escp ${ep === k ? 'on' : ''}" data-act="escset" data-k="p" data-v="${k}" title="${n}">${escSVG(k + ':' + ea + ':' + eb, 22)}</button>`).join('')}</div>
+      <div class="escrow"><small>Color 1</small>${ESC_COL.map((c, i) => `<button class="escc ${+ea === i ? 'on' : ''}" data-act="escset" data-k="a" data-v="${i}" style="background:${c}" aria-label="Color 1"></button>`).join('')}</div>
+      <div class="escrow"><small>Color 2</small>${ESC_COL.map((c, i) => `<button class="escc ${+eb === i ? 'on' : ''}" data-act="escset" data-k="b" data-v="${i}" style="background:${c}" aria-label="Color 2"></button>`).join('')}</div>
+      <div class="escrow">${e.esc ? '<button class="btn sm alt" data-act="escset" data-k="off">Sacar escudo</button>' : '<button class="btn sm red" data-act="escset" data-k="on">Usar este escudo</button>'}</div>
+    </div></div>
+  </div>`;
+}
+
+/* ---------- Pantalla de configuración ---------- */
+function renderCfg() {
+  UI.scr = 'cfg';
+  const seg = (k, opts) => `<div class="seg" role="group">${opts.map(([v, t]) => `<button data-act="cfgset" data-k="${k}" data-v="${v}" aria-pressed="${String(PREF[k]) === String(v)}">${t}</button>`).join('')}</div>`;
+  $('#setup').innerHTML = `<div class="sheet">${backBar('Configuración')}
+    <h3>Sonido</h3>${`<div class="seg" role="group"><button data-act="cfgsnd" data-v="1" aria-pressed="${SND.on}">Con sonido</button><button data-act="cfgsnd" data-v="0" aria-pressed="${!SND.on}">Silencio</button></div>`}
+    <h3>Velocidad de los bots</h3>${seg('spd', [[1.6, 'Tranquila'], [1, 'Normal'], [0.55, 'Rápida']])}
+    <h3>Carteles de fase</h3><p class="note" style="margin:0 0 6px">El cartel grande de ATAQUE, REAGRUPAR o REINCORPORACIÓN en el centro del mapa.</p>${seg('phase', [[true, 'Mostrar'], [false, 'Ocultar']])}
+    <h3>Cuenta</h3><div id="acctbox">${typeof accountHTML === 'function' ? accountHTML() : ''}</div>
+    <p class="note" style="margin-top:14px">TEG Virtual · reglamento de Yetem. El fondo del mapa se elige en <b>Personalizar</b>.</p>
+  </div>`;
+}
+
+/* ---------- Acciones ---------- */
+Object.assign(ACTS, {
+  mhome() { renderMenu(); window.scrollTo(0, 0); },
+  mplay() { UI.su = null; renderSetup(); window.scrollTo(0, 0); },
+  mach() { renderAch(); window.scrollTo(0, 0); },
+  mskin() { renderSkins(); window.scrollTo(0, 0); },
+  mcfg() { renderCfg(); window.scrollTo(0, 0); },
+  skeq(d) { if (!progOn()) return; const v = d.c === 'col' ? (d.v === '' ? '' : +d.v) : d.v; PROG.d.eq[d.c] = v; progSave(); applyViewPrefs(); renderSkins(); syncLigaSkins(); if (d.c === 'x' && v) setTimeout(() => { const t = document.querySelector('.sktile.on .xprev'); if (t) { t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop'); } }, 30); },
+  escset(d) {
+    if (!progOn()) return; let [p, a, b] = (PROG.d.eq.esc || 'liso:0:1').split(':');
+    if (d.k === 'off') { PROG.d.eq.esc = ''; } else { if (d.k === 'p') p = d.v; if (d.k === 'a') a = d.v; if (d.k === 'b') b = d.v; PROG.d.eq.esc = [p, a, b].join(':'); }
+    progSave(); renderSkins(); syncLigaSkins();
+  },
+  cfgset(d) { PREF[d.k] = d.k === 'phase' ? d.v === 'true' : +d.v; prefSave(); renderCfg(); },
+  cfgsnd(d) { const on = d.v === '1'; if (on !== SND.on) ACTS.snd(); renderCfg(); },
+});
+// las ligas guardan tu aspecto para armar las mesas
+function syncLigaSkins() {
+  if (!progOn() || !NET.db) return;
+  clearTimeout(UI.lsT);
+  UI.lsT = setTimeout(async () => {
+    try {
+      const u = (await NET.fb.get(uref('leagues'))).val() || {};
+      for (const id of Object.keys(u)) NET.fb.update(lref(id, 'members/' + NET.user.uid), { sk: mySkin(), xc: myExtraCol() }).catch(() => { });
+    } catch (e) { }
+  }, 1200);
+}
+
+/* ---------- Estilos ---------- */
+(() => {
+  const css = `
+.menu{max-width:760px;margin:0 auto;padding:18px 14px 40px;position:relative}
+.mhero{display:flex;justify-content:center;gap:6px;margin:4px 0 6px;flex-wrap:wrap}
+.mhero span{animation:mhfloat 3.6s ease-in-out infinite;animation-delay:calc(var(--i) * -.45s)}
+.mhero .hav{width:44px;height:44px}
+@keyframes mhfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.mlogo{text-align:center;margin-bottom:12px}.mlogo h2{font-family:'IM Fell English SC',Georgia,serif;font-size:clamp(36px,8vw,58px);margin:4px 0 0;letter-spacing:.06em;color:#f1e5c4;text-shadow:0 3px 0 rgba(0,0,0,.45)}
+.mlogo p{margin:0;color:#d8c79b;letter-spacing:.12em;text-transform:uppercase;font-size:12px}.mlogo .emblems{justify-content:center}
+.mcard{display:flex;align-items:center;gap:12px;background:#f1e5c4;color:#1d1a14;border:2px solid #6b5a36;border-radius:12px;padding:10px 12px;margin:0 0 12px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.mcard.guest>div{flex:1;display:flex;flex-direction:column;gap:2px}.mcard.guest span{font-size:13px;color:#5a4a30}
+.mav{position:relative;width:52px;height:52px;flex:none}.mav img,.mav>span:first-child{width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #1d1a14;display:grid;place-items:center;background:#c8372d;color:#fff;font-weight:700;font-size:22px}
+.mesc{position:absolute;right:-6px;bottom:-6px}
+.mwho{flex:1;min-width:0;display:flex;flex-direction:column}.mwho b{font-size:17px}.mwho em{font-size:13px;color:#7a2a1c;font-style:italic}
+.lvbar{display:flex;align-items:center;gap:8px;margin-top:4px}.lvbar .lvn{background:#1d1a14;color:#ffd75e;border-radius:6px;padding:2px 7px;font-size:13px;white-space:nowrap}
+.lvbar .bar{flex:1;height:10px;background:#d9c99c;border-radius:6px;overflow:hidden;border:1px solid #6b5a36;min-width:60px}.lvbar .bar i{display:block;height:100%;background:linear-gradient(90deg,#e6b52c,#c8372d)}
+.lvbar small{font-size:11px;color:#6b5a36;white-space:nowrap}.sheet .lvbar{margin:4px 0 10px}
+.mcont{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;margin:0 0 12px;border-radius:12px;border:2px solid #c8372d;background:#c8372d;color:#fff;font:inherit;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.3)}.mcont span{font-size:13px;opacity:.9}
+.mgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.mbtn{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:10px;text-align:left;padding:14px 12px;border-radius:12px;border:2px solid #6b5a36;background:#f1e5c4;color:#1d1a14;font:inherit;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.25);transition:transform .12s}
+.mbtn:active{transform:scale(.97)}.mbtn i{grid-row:1/3;font-style:normal;font-size:28px;align-self:center}.mbtn b{font-size:18px;font-family:'IM Fell English SC',Georgia,serif;letter-spacing:.03em}.mbtn span{font-size:12.5px;color:#5a4a30;line-height:1.25}
+.mbtn.main{grid-column:1/-1;background:#c8372d;border-color:#7a1f18;color:#fff}.mbtn.main span{color:#fde3dc}.mbtn.main b{font-size:22px}
+@media (hover:hover){.mbtn:hover{transform:translateY(-2px)}}
+@media (max-width:520px){.mhero{gap:4px;flex-wrap:nowrap}.mhero .hav{width:34px;height:34px}.mlogo .emblems{display:none}.mlogo h2{font-size:40px}.mcard.guest{flex-direction:column;align-items:stretch;text-align:left}.menu{padding-top:10px}}
+@media (max-width:420px){.mbtn{padding:11px 10px}.mbtn i{font-size:24px}.mbtn b{font-size:16px}.mbtn span{font-size:11.5px}}
+.backbar{display:flex;align-items:center;gap:10px;margin:0 0 6px}.backbar h2{margin:0;font-size:22px}
+.achtop .stats{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.achtop .stats span{background:#e9dcb5;border-radius:8px;padding:6px 10px;font-size:12px;display:flex;flex-direction:column;align-items:center;min-width:70px}.achtop .stats b{font-size:18px}
+.nextul{display:flex;flex-direction:column;gap:4px;font-size:14px}.nextul b{display:inline-block;min-width:46px;color:#7a2a1c}
+.achgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.achc{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:10px;background:#e9dcb5;border:1.5px solid #c9b78a;opacity:.7}.achc.ok{opacity:1;background:#fff4d0;border-color:#e6b52c}
+.achc i{font-style:normal;font-size:24px}.achc div{flex:1;display:flex;flex-direction:column}.achc span{font-size:12.5px;color:#5a4a30}.achc em{font-style:normal;font-weight:700;color:#7a2a1c;font-size:13px}
+.skgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.sktile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 6px;border-radius:10px;border:2px solid #c9b78a;background:#f6ecd0;font:inherit;cursor:pointer;color:#1d1a14;min-height:96px;justify-content:center}
+.sktile b{font-size:12.5px;text-align:center;line-height:1.15}.sktile small{font-size:10.5px;color:#7a2a1c;text-align:center}
+.sktile.on{border-color:#c8372d;background:#fff;box-shadow:0 0 0 3px rgba(200,55,45,.25)}.sktile.lock{opacity:.5;cursor:default;filter:grayscale(.7)}
+.skgrid.sk-t .sktile{min-height:60px}.mgrid .mbtn:last-child{grid-column:1/-1}
+.cprev{width:34px;height:34px;border-radius:50%;border:2.5px solid #1d1a14;display:grid;place-items:center;font-weight:700}.cprev.any{background:conic-gradient(#c8372d,#e6bb2c,#3b9a55,#2f6fb8,#b8338f,#c8372d)}
+.die.mini{width:38px;height:38px;padding:5px;border-radius:8px}
+.mprev .hav{width:40px;height:40px}.xprev{font-size:28px;display:inline-block}.xprev.pop{animation:xpop .6s}@keyframes xpop{50%{transform:scale(1.6) rotate(12deg)}}
+.tprev{font-style:italic;color:#7a2a1c;font-size:12px;min-height:16px}
+.bgprev{width:60px;height:38px;border-radius:6px;border:2px solid #1d1a14;display:block;position:relative;overflow:hidden;background:#8fb1b8}.bgprev i{position:absolute;inset:6px 10px;border-radius:50%;background:#dfe3d0}
+.bgprev.bg-perg{background:#cdb684}.bgprev.bg-perg i{background:#efe0b8}.bgprev.bg-noche{background:#1b2a40}.bgprev.bg-noche i{background:#3a4c66}.bgprev.bg-militar{background:#55603f}.bgprev.bg-militar i{background:#a5a582}.bgprev.bg-fuma{background:#24502c}.bgprev.bg-fuma i{background:#9cc283}
+.escbuild{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.escrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}.escrow small{width:100%;font-size:12px;color:#5a4a30}
+.escp{padding:3px;border-radius:6px;border:2px solid transparent;background:none;cursor:pointer}.escp.on{border-color:#c8372d}.escc{width:26px;height:26px;border-radius:50%;border:2px solid #1d1a14;cursor:pointer}.escc.on{box-shadow:0 0 0 3px #c8372d}
+.escudo{vertical-align:middle;flex:none}
+.pl .escudo{margin-right:3px}.pl .plv{font-size:10px;background:#1d1a14;color:#ffd75e;border-radius:4px;padding:0 4px;font-weight:700}.pl .ttl{display:block;font-size:11px;font-style:italic;color:#7a2a1c;font-weight:400}
+/* marcos */
+.fr-bronce .hav,.hav.fr-bronce,.hdu.fr-bronce{box-shadow:0 0 0 3px #b0773b,0 0 0 4.5px #1d1a14}
+.fr-plata .hav,.hav.fr-plata,.hdu.fr-plata{box-shadow:0 0 0 3px #d5dbe0,0 0 0 4.5px #1d1a14,0 0 8px #fff}
+.fr-oro .hav,.hav.fr-oro,.hdu.fr-oro{box-shadow:0 0 0 3px #e6b52c,0 0 0 4.5px #6b4a14,0 0 12px #ffd75e}
+.fr-humo .hav,.hav.fr-humo,.hdu.fr-humo{box-shadow:0 0 0 3px #7cbf3a,0 0 14px 4px rgba(150,170,150,.8)}
+.fr-hojas .hav,.hav.fr-hojas,.hdu.fr-hojas{box-shadow:0 0 0 3px #3b9a55,0 0 0 6px #7cbf3a,0 0 14px #b8f07a}
+.fr-leyenda .hav,.hav.fr-leyenda,.hdu.fr-leyenda{box-shadow:0 0 0 3px #e6b52c,0 0 0 6px #c8372d,0 0 16px #ffd75e;animation:leyglow 2.4s ease-in-out infinite}
+@keyframes leyglow{50%{box-shadow:0 0 0 3px #ffd75e,0 0 0 6px #c8372d,0 0 24px #ffd75e}}
+/* dados */
+.die.dz-madera{background:repeating-linear-gradient(100deg,#a8743f 0 6px,#946233 6px 10px,#b07d48 10px 15px);border-color:var(--c)}.die.dz-madera i.p{background:#2b1a0b}
+.die.dz-hueso{background:linear-gradient(145deg,#fbf6e6,#ddd2b0);border-color:var(--c)}.die.dz-hueso i.p{background:#2a2016}
+.die.dz-oro{background:linear-gradient(145deg,#ffe48a,#d4a93a 55%,#a77a16);border-color:var(--c)}.die.dz-oro i.p{background:#3b2a05}
+.die.dz-fuego{background:radial-gradient(circle at 50% 110%,#ffd75e,#ff7a00 45%,#b3200f);border-color:var(--c);box-shadow:0 0 12px #ff7a00}.die.dz-fuego i.p{background:#fff6d0}
+.die.dz-humo{background:radial-gradient(circle at 30% 30%,#d8dbd6,#8c938c 70%);border-color:var(--c)}.die.dz-humo i.p{background:#1f2420}
+.die.dz-neon{background:#111;border-color:var(--c);box-shadow:0 0 10px var(--c),inset 0 0 8px var(--c)}.die.dz-neon i.p{background:var(--c);box-shadow:0 0 6px var(--c)}
+.die.dz-cannabico{background:#2f6b2a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-20 -22 40 40'%3E%3Cpath d='${encodeURIComponent(leafPath(1.1))}' fill='%237cbf3a' opacity='.55'/%3E%3C/svg%3E") center/80% no-repeat;border-color:var(--c)}.die.dz-cannabico i.p{background:#f4ffe6}
+/* fondos del mapa */
+#mapbox.bg-perg{background:#cdb684}#mapbox.bg-perg .seaR{fill:#d6c08f}#mapbox.bg-perg .seaO{fill:#b49a64}#mapbox.bg-perg .hemi{fill:#efe0b8}
+#mapbox.bg-noche{background:#14202f}#mapbox.bg-noche .seaR{fill:#1b2a40}#mapbox.bg-noche .seaO{fill:#101a28}#mapbox.bg-noche .hemi{fill:#3a4c66}#mapbox.bg-noche .seatxt{fill:#9fb4d0}
+#mapbox.bg-militar{background:#4a5436}#mapbox.bg-militar .seaR{fill:#5f6b4a}#mapbox.bg-militar .seaO{fill:#454f33}#mapbox.bg-militar .hemi{fill:#a5a582}
+#mapbox.bg-fuma{background:#1d3f23}#mapbox.bg-fuma .seaR{fill:#2a5a31}#mapbox.bg-fuma .seaO{fill:#1d3f23}#mapbox.bg-fuma .hemi{fill:#9cc283}#mapbox.bg-fuma .seatxt{fill:#d8f0c0}
+/* efectos de conquista */
+.cfx{position:absolute;pointer-events:none;z-index:28;font-style:normal;animation:cfx var(--d) ease-out forwards;transform:translate(-50%,-50%)}
+.cfx.humo{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,rgba(220,225,220,.9),rgba(170,180,170,0));filter:blur(1px)}
+.cfx.chispas{width:5px;height:5px;border-radius:50%;background:#ffe27a;box-shadow:0 0 8px #ffb300}
+.cfx.confeti{width:7px;height:4px;border-radius:1px}
+.cfx.hojas,.cfx.fuego{font-size:18px}
+@keyframes cfx{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}15%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.5) rotate(160deg)}}
+/* avisos de progreso */
+#ptoasts{position:fixed;right:12px;bottom:12px;z-index:95;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none;max-width:calc(100vw - 24px)}
+.ptoast{display:flex;gap:10px;align-items:center;background:#1d1a14;color:#f1e5c4;border:2px solid #e6b52c;border-radius:12px;padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.45);transform:translateX(120%);transition:transform .35s cubic-bezier(.2,.8,.3,1.2);max-width:340px}
+.ptoast.on{transform:none}.ptoast i{font-style:normal;font-size:26px}.ptoast div{display:flex;flex-direction:column}.ptoast small{color:#ffd75e;font-size:11px;letter-spacing:.1em;text-transform:uppercase}.ptoast span{font-size:12.5px;color:#d8c79b}
+.ptoast.lv{border-color:#c8372d;background:#2a1410}
+`;
+  const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
+})();
+
 /* ---------- Arranque ---------- */
 function start(d) {
   soundBtn();
   if (typeof authInit === 'function') authInit().catch(() => { });
   const lm = (location.hash || '').match(/liga=([A-Z0-9]{6})/i);
-  if (lm) { renderSetup(); openLiga(lm[1]).catch(e => renderSetup()); return; }
+  if (lm) { renderMenu(); openLiga(lm[1]).catch(e => renderMenu()); return; }
   const hm = (location.hash || '').match(/sala=([A-Z0-9]{5})/i);
-  if (hm) { renderSetup(); openRoom(hm[1]).catch(e => renderOnline('No se pudo entrar a la sala: ' + esc(e.message || e))); return; }
+  if (hm) { renderMenu(); openRoom(hm[1]).catch(e => renderOnline('No se pudo entrar a la sala: ' + esc(e.message || e))); return; }
   if (d && d.G && d.G.phase) { G = d.G; fixOld(); UI.ack = -1; UI.wonShown = G.phase === 'over'; toGame(); after(); }
-  else renderSetup();
+  else renderMenu();
 }
 try { window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => ({ G: G && G.phase !== 'over' ? G : null })); } catch (e) { }
 const hot = window.claude && window.claude.hot;
