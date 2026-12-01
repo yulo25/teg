@@ -250,6 +250,23 @@ aside#side{display:flex;flex-direction:column;gap:10px;min-width:0}
 
 
 
+
+/* ===== En línea ===== */
+.olcta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border-radius:10px;border:2px solid #1d1a14;background:linear-gradient(115deg,rgba(31,95,168,.12),transparent 70%)}
+.olcta b{font-family:'IM Fell English SC',Georgia,serif;font-size:19px}.olcta span{flex:1;min-width:180px;font-size:13.5px}
+.sheet.online{max-width:760px}.olgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+.olcard{border:2px solid var(--line);border-radius:10px;padding:12px;background:var(--paper)}.olcard h3{margin:0 0 6px}.olcard p{font-size:14px;margin:0 0 10px}
+.oljoin{display:flex;gap:8px;flex-wrap:wrap}.oljoin input{flex:1;min-width:130px;font:inherit;font-size:18px;padding:8px 10px;border:2px solid #1d1a14;border-radius:7px;text-transform:uppercase;letter-spacing:.12em}
+#ollink{text-transform:none;letter-spacing:0;font-size:14px}
+.olmsg{padding:8px 10px;border-radius:7px;background:rgba(163,38,26,.1);border:1.5px solid #a3261a}
+.ollist{display:grid;gap:6px;margin:6px 0 10px}.olrow{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--paper)}
+.olrow b{font-family:var(--fb);letter-spacing:.12em}.olst{flex:1;font-size:13.5px;color:#5a4a2a}.olturn{color:#a3261a}
+.olcode{font-family:var(--fb);letter-spacing:.18em;background:#1d1a14;color:#ffd75e;padding:2px 10px;border-radius:7px}
+.olseats{display:grid;gap:6px;margin:6px 0 12px}.olseat{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper)}.olseat.me{border-color:#e6b52c;box-shadow:0 0 0 2px rgba(230,181,44,.35)}
+.olseat .hav{width:34px;height:34px}.olseat i{color:#7a6a48}
+.oljoinbox{border:2px solid #a3261a;border-radius:10px;padding:12px;margin:10px 0}.oljoinbox label{display:block;margin-bottom:8px}.oljoinbox input{font:inherit;font-size:16px;padding:6px 8px;border:1.5px solid #1d1a14;border-radius:6px;margin-left:6px}
+.hgrid.sm{grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}.hgrid.sm .hsel{display:grid;justify-items:center;gap:3px;font-size:12px}
+@media (max-width:640px){.olgrid{grid-template-columns:1fr}}
 /* ===== Modo historia ===== */
 .stcta{display:flex;align-items:center;gap:14px;margin:4px 0 16px;padding:12px 14px;border-radius:10px;background:linear-gradient(115deg,#1d1a14 0 70%,#c62a1e 70% 74%,#2a2418 74%);color:#f1e5c4;border:2px solid #1d1a14;box-shadow:0 6px 16px rgba(0,0,0,.25)}
 .stcta .faces{display:flex;flex:none}.stcta .faces .hav{width:34px;height:34px;margin-left:-10px;box-shadow:0 0 0 2px #1d1a14}.stcta .faces .hav:first-child{margin-left:0}
@@ -758,7 +775,7 @@ function mk(cfg) {
   const n = cfg.players.length;
   G = {
     n, mode: n >= 4 ? 'full' : 'short', defensive: cfg.defensive !== false, noDes: !!cfg.noDes, rmode: cfg.rounds !== false, hist: [],
-    P: cfg.players.map((p, i) => ({ i, name: p.name, col: p.col, bot: !!p.bot, focus: !!p.focus, lvl: p.ilvl || LMAP[p.lvl || 3], dlvl: p.lvl || 3, noThr: !!p.noThr, hero: p.hero || null, alive: true, cards: [], trades: 0, obj: -1, target: -1, common: false })),
+    P: cfg.players.map((p, i) => ({ i, name: p.name, col: p.col, bot: !!p.bot, focus: !!p.focus, lvl: p.ilvl || LMAP[p.lvl || 3], dlvl: p.lvl || 3, noThr: !!p.noThr, hero: p.hero || null, pid: p.pid || null, alive: true, cards: [], trades: 0, obj: -1, target: -1, common: false })),
     own: Array(NC).fill(-1), arm: Array(NC).fill(0),
     phase: 'claim', cur: 0, start: 0, step: '', pool: 0, poolBase: 0, turnsLeft: 0,
     deck: [], discard: [], pacts: [], log: [], winner: null, winReason: '',
@@ -2212,7 +2229,7 @@ function animMis(m) {
 }
 const pn = i => '<span class="pn"><i style="background:' + COLS[G.P[i].col].h + '"></i>' + esc(G.P[i].name) + '</span>';
 
-function save() { try { if (G) localStorage.setItem(SAVEKEY, JSON.stringify(G)); } catch (e) { } }
+function save() { if (NET.on) return; try { if (G) localStorage.setItem(SAVEKEY, JSON.stringify(G)); } catch (e) { } }
 function loadSave() { try { const s = localStorage.getItem(SAVEKEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function clearSave() { try { localStorage.removeItem(SAVEKEY); } catch (e) { } }
 
@@ -2249,6 +2266,7 @@ function renderSetup() {
     <p class="sub">El TEG de mesa, con el reglamento de Yetem: 50 países, 6 continentes, objetivos secretos, canjes, pactos y dados.</p>
     ${saved && saved.phase && saved.phase !== 'over' ? `<div class="startrow" style="margin:0 0 6px"><button class="btn red" data-act="resume">Continuar partida guardada</button><span class="note" style="margin:0">${saved.n} jugadores, turno ${saved.turnNo}.</span></div>` : ''}
     <div class="stcta"><span class="faces">${HEROES.map(h => heroCard(h, 'xs')).join('')}</span><div class="t"><b>Modo historia</b><span>La Campaña de los Ocho: 8 partidas contra los héroes, con reglas de La Revancha y el nivel Generalísimo.</span></div><button class="btn red" data-act="stopen">${storyLoad() ? 'Continuar campaña' : 'Jugar campaña'}</button></div>
+    <div class="olcta"><b>Jugar en línea</b><span>Cada amigo desde su celular, cuando le toque. Sin registrarse.</span><button class="btn" data-act="olpanel">Salas en línea</button></div>
     <h3>Partida libre · Jugadores</h3>
     <div class="seg" role="group" aria-label="Cantidad de jugadores">
       ${[2, 3, 4, 5, 6].map(n => `<button data-act="su-n" data-n="${n}" aria-pressed="${su.n === n}">${n}</button>`).join('')}
@@ -2284,7 +2302,7 @@ function renderSetup() {
     <label class="chk"><input type="checkbox" id="deschk" ${su.noDes ? 'checked' : ''}><span><b>Sin objetivos de destruir un ejército</b>: se reparten solo los 9 objetivos de ocupación (rige para 4 a 6 jugadores; con 2–3 ya se juega solo a 50 países).</span></label>
     <div class="revbox"><h4>Reglas de TEG La Revancha</h4><p class="note" style="margin:0 0 4px">Opcionales: tildá las que quieras sumar. Están adaptadas al mapa de 50 países.</p>
       ${Object.keys(REV_RULES).map(k => `<label class="chk"><input type="checkbox" data-rev="${k}" ${su.rev[k] ? 'checked' : ''}><span><b>${REV_RULES[k].n}:</b> ${REV_RULES[k].d}</span></label>`).join('')}</div>
-    <div class="startrow"><button class="btn red big" data-act="start">Repartir y empezar</button></div>
+    <div class="startrow"><button class="btn red big" data-act="start">Repartir y empezar</button><button class="btn big" data-act="olcreate">Crear sala en línea</button></div>
   </div>`;
 }
 
@@ -2411,7 +2429,7 @@ function buildMapStatic() {
 }
 function canMoveMisAny(c) { return !!(G.rev && G.rev.mis) && G.mis[c] > 0 && ADJ[c].some(t => canMoveMis(c, t)); }
 function fixOld() { if (!G) return; G.rev = G.rev || {}; if (!G.mis) G.mis = Array(NC).fill(0); if (!G.misArr) G.misArr = Array(NC).fill(0); if (!G.crisis) G.crisis = []; UI.sitSeen = G.sitNo; }
-function humanTurn() { return G && G.phase !== 'over' && !G.P[G.cur].bot; }
+function humanTurn() { return !!(G && G.phase !== 'over' && !G.P[G.cur].bot && (!NET.on || G.P[G.cur].pid === NET.me)); }
 let TKS = 1;
 const tkEff = () => Math.max(.6, TKS * Math.pow(Z.s, -0.6));
 function updateTokenScale() {
@@ -2505,6 +2523,7 @@ function hint() {
   const p = G.P[G.cur];
   if (G.phase === 'over') return ['Fin', 'Partida terminada.'];
   if (p.bot) return ['Bot', p.name + ' está jugando…'];
+  if (NET.on && p.pid !== NET.me) return ['En línea', 'Esperando a que juegue ' + p.name + '… Te avisamos cuando te toque.'];
   switch (G.phase) {
     case 'claim': return ['Reparto', 'Tocá un país libre para ocuparlo con 1 ejército.'];
     case 'place1': case 'place2': case 'placeShort':
@@ -2529,6 +2548,7 @@ function renderBanner() {
 
 /* ---------- Panel lateral ---------- */
 function viewer() {
+  if (NET.on) return mySeat();
   const hs = G.P.filter(p => !p.bot);
   if (hs.length === 1) return hs[0].i;
   const c = G.P[G.cur]; return c.bot ? -1 : c.i;
@@ -2644,7 +2664,7 @@ document.addEventListener('toggle', e => { const d = e.target; if (d.classList &
 document.addEventListener('change', e => { if (e.target.id === 'hfc') { UI.hf.combat = e.target.checked; openHistory(); } });
 function pdot(q, cls = '') { const h = heroOf(q); return h ? heroCard(h, 'xs', q.col).replace('class="hav"', `class="hav ${cls}"`) : `<span class="dot ${cls}" style="background:${COLS[q.col].h}"></span>`; }
 function sideHTML() {
-  const p = G.P[G.cur], col = COLS[p.col], hum = !p.bot && G.phase !== 'over';
+  const p = G.P[G.cur], col = COLS[p.col], hum = humanTurn();
   const [tag] = hint();
   let acts = '', pools = '', atk = '';
   if (hum) {
@@ -2886,6 +2906,7 @@ function openHelp() {
 /* ---------- Pasar el dispositivo ---------- */
 function renderPass() {
   const el = $('#pass');
+  if (NET.on) { el.classList.remove('open'); return; }
   const humans = G.P.filter(p => !p.bot).length;
   const p = G.P[G.cur];
   if (G.phase === 'over' || p.bot) { UI.ack = -1; el.classList.remove('open'); return; }
@@ -2900,10 +2921,12 @@ function pump() {
   clearTimeout(UI.bt);
   if (!G || G.winner !== null || G.phase === 'over') return;
   if (!G.P[G.cur].bot) return;
+  if (NET.on && !(NET.lockUntil > Date.now())) { claimBots().then(ok => { if (ok) { NET.lockUntil = Date.now() + 10000; pump(); } }).catch(() => { }); return; }
   if (UI.sitUntil && UI.sitUntil > Date.now()) { UI.bt = setTimeout(pump, UI.sitUntil - Date.now() + 20); return; }
   UI.bt = setTimeout(() => {
     if (!G || !G.P[G.cur].bot) return;
     G.rolls = []; const d = botStep(); const rolls = G.rolls; G.rolls = null;
+    if (NET.on) netPush();
     if (G.lastMis && G.lastMis !== UI.lmSeen) { UI.lmSeen = G.lastMis; render(); animMis(G.lastMis).then(() => { render(); UI.bt = setTimeout(pump, Math.min(d, 250)); }); return; }
     if (rolls.length) { playDuel(rolls, rolls.length > 3).then(() => { render(); UI.bt = setTimeout(pump, d); }); }
     else { render(); UI.bt = setTimeout(pump, d); }
@@ -2915,6 +2938,7 @@ function autoUnzoom() {
   clearTimeout(UI.zt); UI.zt = setTimeout(() => { m.classList.remove('anim'); updateTokenScale(); }, 260);
 }
 function after() {
+  if (NET.on) netPush();
   if (!G || G.step !== 'incorp') UI.misBuild = false;
   if (!G || G.step !== 'act' || UI.sel < 0) { UI.misAim = false; UI.misMove = false; }
   if (UI.autoZ && G && (UI.sel < 0 || G.step !== 'act' || !humanTurn())) autoUnzoom(); if (!G || G.step !== 'act' || !humanTurn()) UI.stage = 'atk'; render(); pump(); }
@@ -3045,11 +3069,12 @@ const ACTS = {
   closemodal() { closeModal(); if (G.phase === 'over') render(); },
   help() { openHelp(); },
   newgame() {
+    if (NET.on) { ACTS.abandon(); return; }
     if (G && G.phase !== 'over' && G.story) { openModal('<h2>¿Volver a la campaña?</h2><p>Se abandona este capítulo (cuenta como un intento). Podés reintentarlo cuando quieras.</p><div class="actions"><button class="btn alt" data-act="closemodal">Seguir jugando</button><button class="btn red" data-act="abandon">Volver a la campaña</button></div>'); return; }
     if (G && G.phase !== 'over') { openModal('<h2>¿Abandonar la partida?</h2><p>Se pierde el progreso de esta partida.</p><div class="actions"><button class="btn alt" data-act="closemodal">Seguir jugando</button><button class="btn red" data-act="abandon">Abandonar</button></div>'); return; }
     ACTS.abandon();
   },
-  abandon() { clearTimeout(UI.bt); closeModal(); closeDock(); clearSave(); if (G && G.story) { G = null; renderStory(); return; } toSetup(); },
+  abandon() { clearTimeout(UI.bt); closeModal(); closeDock(); if (NET.on) { leaveRoom(); renderOnline(); return; } clearSave(); if (G && G.story) { G = null; renderStory(); return; } toSetup(); },
   'su-n'(d) { const n = +d.n; UI.su = { n, rows: suDefault(n), defensive: UI.su ? UI.su.defensive : true, noDes: UI.su ? UI.su.noDes : false, rounds: UI.su ? UI.su.rounds !== false : true, rev: UI.su ? UI.su.rev || {} : {} }; renderSetup(); },
   start() {
     const su = UI.su; su.defensive = $('#defchk').checked; su.noDes = $('#deschk').checked; su.rounds = $('#rndchk').checked;
@@ -3228,7 +3253,7 @@ function zoomCenter(f) {
   window.addEventListener('resize', () => { applyZ(true); if (G && $('#gnodes') && tokenScale() !== TKS) renderMap(); });
 })();
 
-function toGame() { closeDock(); $('#setup').hidden = true; $('#game').hidden = false; $('#hNew').hidden = false; $('#hNew').textContent = G && G.story ? 'Salir a la campaña' : 'Nueva partida'; buildMapStatic(); }
+function toGame() { closeDock(); $('#setup').hidden = true; $('#game').hidden = false; $('#hNew').hidden = false; $('#hNew').textContent = NET.on ? 'Salir de la sala' : G && G.story ? 'Salir a la campaña' : 'Nueva partida'; buildMapStatic(); }
 function toSetup() { G = null; UI.su = null; $('#game').hidden = true; $('#hNew').hidden = true; $('#setup').hidden = false; renderSetup(); }
 
 document.addEventListener('keydown', e => {
@@ -3451,8 +3476,221 @@ function openStoryColor() {
     <div class="actions"><button class="btn alt" data-act="stnew">Cambiar héroe</button><button class="btn red" data-act="stok">Empezar la campaña</button></div></div></div>`, true);
 }
 
+/* ===================== Multijugador en línea (Firebase Realtime Database) ===================== */
+const FBCFG = { databaseURL: 'https://teg-virtual-default-rtdb.firebaseio.com', projectId: 'teg-virtual' };
+const NET = { on: false, room: null, me: null, db: null, fb: null, ver: 0, unsub: null, meta: null, pushT: 0, lockT: 0, lastSent: '' };
+const ROOMS_KEY = 'teg-rooms-v1';
+function myPid() { const q = new URLSearchParams(location.search).get('yo'); if (q) return 'prueba-' + q; let p = null; try { p = localStorage.getItem('teg-pid'); } catch (e) { } if (!p) { p = Math.random().toString(36).slice(2, 10); try { localStorage.setItem('teg-pid', p); } catch (e) { } } return p; }
+function myRooms() { try { return JSON.parse(localStorage.getItem(ROOMS_KEY) || '[]'); } catch (e) { return []; } }
+function rememberRoom(code) { const L = myRooms().filter(x => x.code !== code); L.unshift({ code, t: Date.now() }); try { localStorage.setItem(ROOMS_KEY, JSON.stringify(L.slice(0, 8))); } catch (e) { } }
+function forgetRoom(code) { try { localStorage.setItem(ROOMS_KEY, JSON.stringify(myRooms().filter(x => x.code !== code))); } catch (e) { } }
+const netReady = () => !!FBCFG;
+async function fbInit() {
+  if (NET.db) return true;
+  if (!FBCFG) return false;
+  const v = '10.12.2';
+  const app = await import(`https://www.gstatic.com/firebasejs/${v}/firebase-app.js`);
+  const d = await import(`https://www.gstatic.com/firebasejs/${v}/firebase-database.js`);
+  NET.fb = d; NET.db = d.getDatabase(app.initializeApp(FBCFG)); NET.me = myPid();
+  return true;
+}
+const rref = (code, p) => NET.fb.ref(NET.db, 'rooms/' + code + (p ? '/' + p : ''));
+function newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
+const roomLink = code => location.origin + location.pathname + '#sala=' + code;
+
+/* Estado compacto para la red: sin cachés y con historial recortado */
+function packG() {
+  const _h = G.hist, _l = G.log, _t = G._thr, _b = G.botPlan, _r = G.rolls;
+  G.hist = (_h || []).slice(-45); G.log = (_l || []).slice(-60); delete G._thr; delete G.botPlan; G.rolls = null;
+  const s = JSON.stringify(G);
+  G.hist = _h; G.log = _l; if (_t) G._thr = _t; if (_b) G.botPlan = _b; G.rolls = _r;
+  return s;
+}
+function netPush(now) {
+  if (!NET.on || !G || !NET.db) return;
+  clearTimeout(NET.pushT);
+  const go = () => {
+    const s = packG(); if (s === NET.lastSent) return;
+    NET.lastSent = s; NET.ver++;
+    NET.fb.update(rref(NET.room), { state: s, ver: NET.ver, t: Date.now(), cur: G.cur, phase: G.phase, winner: G.winner }).catch(e => console.warn('red', e));
+  };
+  if (now) go(); else NET.pushT = setTimeout(go, 450);
+}
+function iAmSeat(i) { return NET.on && G && G.P[i] && G.P[i].pid === NET.me; }
+function mySeat() { if (!NET.on || !G) return -1; const i = G.P.findIndex(p => p.pid === NET.me); return i; }
+
+/* Bots en línea: los mueve un solo celular (el que tiene el turno tomado) */
+async function claimBots() {
+  if (!NET.on || !G || !G.P[G.cur].bot || G.phase === 'over') return false;
+  const now = Date.now();
+  const r = await NET.fb.runTransaction(rref(NET.room, 'botLock'), cur => {
+    if (!cur || cur.pid === NET.me || now - (cur.t || 0) > 15000) return { pid: NET.me, t: now };
+    return undefined;
+  });
+  return r.committed;
+}
+
+/* Recibir el estado de la sala */
+function onRoom(snap) {
+  const R = snap.val(); if (!R) return;
+  NET.meta = R.meta || NET.meta;
+  if (R.state && (R.ver || 0) > NET.ver) {
+    const prev = G; const nG = JSON.parse(R.state); NET.ver = R.ver; NET.lastSent = R.state;
+    const oldRoll = prev && prev.lastRoll ? JSON.stringify(prev.lastRoll) : '', newRoll = nG.lastRoll ? JSON.stringify(nG.lastRoll) : '';
+    const oldMis = prev && prev.lastMis ? JSON.stringify(prev.lastMis) : '', newMis = nG.lastMis ? JSON.stringify(nG.lastMis) : '';
+    G = nG; fixOld(); if (!G.hist) G.hist = [];
+    if ($('#game').hidden) { toGame(); }
+    const show = () => { render(); netPump(); };
+    if (prev && newMis && newMis !== oldMis && !UI.anim) { render(); animMis(G.lastMis).then(show); }
+    else if (prev && newRoll && newRoll !== oldRoll && !UI.anim && G.lastRoll.att !== mySeat()) { playDuel([G.lastRoll], true).then(show); }
+    else show();
+    notifyTurn();
+  } else if (!R.state && !$('#setup').hidden) renderLobby();
+}
+function notifyTurn() {
+  const mine = humanTurn();
+  document.title = mine ? '¡Te toca! · TEG Virtual' : 'TEG Virtual';
+  if (mine && document.hidden && 'Notification' in window && Notification.permission === 'granted') { try { new Notification('TEG Virtual', { body: '¡Te toca jugar en la sala ' + NET.room + '!' }); } catch (e) { } }
+}
+async function netPump() {
+  if (!NET.on || !G || G.phase === 'over') return;
+  if (G.P[G.cur].bot) {
+    if (await claimBots()) pump();
+  }
+}
+
+/* ---------- Pantallas ---------- */
+function renderOnline(msg) {
+  const L = myRooms();
+  $('#game').hidden = true; $('#hNew').hidden = true; $('#setup').hidden = false;
+  $('#setup').innerHTML = `<div class="sheet online"><h2>Jugar en línea</h2>
+    ${netReady() ? '' : '<p class="note" style="color:var(--brick)">El modo en línea todavía no está activado en esta versión.</p>'}
+    ${msg ? `<p class="olmsg">${msg}</p>` : ''}
+    <div class="olgrid">
+      <div class="olcard"><h3>Crear una sala</h3><p>Armá la mesa en <b>Partida libre</b>: marcá como <b>Persona</b> a vos y a cada amigo, y el resto como bots. Elegí reglas y tocá <b>Crear sala en línea</b>. Vos ocupás el primer lugar de persona.</p>
+        <button class="btn red" data-act="olsetup">Ir a armar la mesa</button></div>
+      <div class="olcard"><h3>Unirme con un código</h3><p>Pedile a tu amigo el código de 5 letras o el link de la sala.</p>
+        <div class="oljoin"><input id="olcode" maxlength="5" placeholder="Ej. K7Q2M" autocapitalize="characters" autocomplete="off"><button class="btn red" data-act="oljoin">Entrar</button></div></div>
+    </div>
+    ${L.length ? `<h3>Mis salas</h3><div class="ollist" id="ollist">${L.map(r => `<div class="olrow" data-code="${r.code}"><b>${r.code}</b><span class="olst">…</span><button class="btn sm" data-act="olopen" data-code="${r.code}">Abrir</button><button class="btn alt sm" data-act="olforget" data-code="${r.code}" aria-label="Quitar de la lista">✕</button></div>`).join('')}</div>` : ''}
+    <p class="note">Cada uno juega desde su celular cuando le toca: no hace falta estar conectados al mismo tiempo. La partida queda guardada en la sala. Los bots los mueve el celular de quien esté conectado.</p>
+    <div class="startrow"><button class="btn alt" data-act="stback">Volver</button></div></div>`;
+  if (L.length && netReady()) fbInit().then(() => L.forEach(r => NET.fb.get(rref(r.code)).then(s => {
+    const R = s.val(), el = document.querySelector(`.olrow[data-code="${r.code}"] .olst`); if (!el) return;
+    if (!R) { el.textContent = 'ya no existe'; return; }
+    if (!R.state) { el.textContent = 'esperando jugadores'; return; }
+    const me = myPid(), seats = (R.meta && R.meta.seats) || [];
+    const mineIdx = seats.findIndex(x => x.pid === me);
+    el.innerHTML = R.winner !== undefined && R.winner !== null ? 'terminada' : (R.cur === mineIdx ? '<b class="olturn">¡te toca!</b>' : 'juega ' + esc((seats[R.cur] || {}).name || '…'));
+  }))).catch(() => { });
+}
+async function createRoom() {
+  if (!(await fbInit())) { renderOnline('El modo en línea no está disponible.'); return; }
+  const su = UI.su; su.defensive = $('#defchk').checked; su.noDes = $('#deschk').checked; su.rounds = $('#rndchk').checked;
+  const people = su.rows.filter(r => !r.bot);
+  if (people.length < 2) { alertBox('Para jugar en línea marcá como <b>Persona</b> al menos dos lugares: el tuyo y el de tu amigo.'); return; }
+  const free = HEROES.map(h => h.id).filter(id => !su.rows.some(r => r.hero === id)).sort(() => Math.random() - .5);
+  su.rows.forEach(r => { if (r.bot && !r.hero && free.length) { r.hero = free.pop(); if (/^Bot /.test(r.name)) r.name = HERO(r.hero).name; } });
+  const me = myPid(); let mine = false;
+  const seats = su.rows.map(r => {
+    const s = { name: (r.name || '').trim() || 'Jugador', col: r.col, bot: !!r.bot, lvl: r.lvl || 3, hero: r.hero || null, pid: null };
+    if (!r.bot && !mine) { s.pid = me; mine = true; } else if (!r.bot) { s.name = ''; s.hero = null; s.open = true; }
+    return s;
+  });
+  const code = newCode();
+  await NET.fb.set(rref(code), { meta: { seats, host: me, rules: { defensive: su.defensive, noDes: su.noDes, rounds: su.rounds !== false, rev: Object.assign({}, su.rev) }, created: Date.now() }, ver: 0 });
+  rememberRoom(code); openRoom(code);
+}
+async function openRoom(code) {
+  if (!(await fbInit())) { renderOnline('El modo en línea no está disponible.'); return; }
+  code = String(code || '').toUpperCase().trim();
+  const s = await NET.fb.get(rref(code));
+  if (!s.exists()) { renderOnline('No encontré la sala <b>' + esc(code) + '</b>. Revisá el código.'); return; }
+  if (NET.unsub) NET.unsub();
+  NET.on = true; NET.room = code; NET.ver = 0; NET.lastSent = ''; G = null; NET.meta = s.val().meta;
+  rememberRoom(code);
+  try { history.replaceState(null, '', '#sala=' + code); } catch (e) { }
+  NET.unsub = NET.fb.onValue(rref(code), onRoom);
+  if (!s.val().state) renderLobby();
+}
+function leaveRoom() {
+  if (NET.unsub) NET.unsub(); NET.unsub = null; NET.on = false; NET.room = null; G = null;
+  try { history.replaceState(null, '', location.pathname); } catch (e) { }
+}
+function renderLobby() {
+  const M = NET.meta; if (!M) return;
+  const me = myPid(), host = M.host === me, seats = M.seats;
+  const meIn = seats.some(x => x.pid === me), open = seats.filter(x => !x.bot && !x.pid).length;
+  $('#game').hidden = true; $('#setup').hidden = false; $('#hNew').hidden = true;
+  const link = roomLink(NET.room);
+  $('#setup').innerHTML = `<div class="sheet online"><h2>Sala <span class="olcode">${NET.room}</span></h2>
+    <p>Pasale a tus amigos este link o el código <b>${NET.room}</b>:</p>
+    <div class="oljoin"><input readonly value="${esc(link)}" id="ollink"><button class="btn" data-act="olcopy">Copiar</button><button class="btn red" data-act="olshare">Compartir</button></div>
+    <h3>Mesa</h3><div class="olseats">${seats.map((x, i) => `<div class="olseat ${x.pid === me ? 'me' : ''}">
+      ${x.hero ? heroCard(HERO(x.hero), 'xs', x.col) : `<span class="dot" style="background:${COLS[x.col].h}"></span>`}
+      <span>${x.bot ? `${esc(x.name)} <small>(bot · ${BOT_NAMES[x.lvl]})</small>` : x.pid ? `<b>${esc(x.name)}</b>${x.pid === me ? ' <small>(vos)</small>' : ''}` : '<i>esperando amigo…</i>'}</span></div>`).join('')}</div>
+    ${!meIn && open ? joinForm(seats) : ''}
+    ${host ? `<div class="startrow"><button class="btn red big" data-act="olstart" ${open ? 'disabled' : ''}>${open ? 'Faltan ' + open + ' jugador' + (open > 1 ? 'es' : '') : 'Empezar la partida'}</button><button class="btn alt" data-act="olleave">Salir</button></div>`
+      : `<p class="note">${meIn ? 'Listo: esperá a que quien creó la sala empiece la partida.' : open ? '' : 'La sala está completa.'}</p><div class="startrow"><button class="btn alt" data-act="olleave">Salir</button></div>`}
+  </div>`;
+}
+function joinForm(seats) {
+  const usedH = seats.map(x => x.hero).filter(Boolean), usedC = seats.filter(x => x.pid || x.bot).map(x => x.col);
+  const freeC = COLS.map((c, k) => k).filter(k => !usedC.includes(k));
+  UI.jn = UI.jn || { hero: HEROES.find(h => !usedH.includes(h.id)).id, col: freeC[0], name: '' };
+  if (usedH.includes(UI.jn.hero)) UI.jn.hero = HEROES.find(h => !usedH.includes(h.id)).id;
+  if (!freeC.includes(UI.jn.col)) UI.jn.col = freeC[0];
+  return `<div class="oljoinbox"><h3>Sumate a la mesa</h3>
+    <label>Tu nombre <input id="jnname" maxlength="16" value="${esc(UI.jn.name || HERO(UI.jn.hero).name)}"></label>
+    <div class="hgrid sm">${HEROES.map(h => `<button class="hsel ${UI.jn.hero === h.id ? 'on' : ''} ${usedH.includes(h.id) ? 'taken' : ''}" data-act="jnhero" data-h="${h.id}" ${usedH.includes(h.id) ? 'disabled' : ''}>${heroCard(h, 'sm', UI.jn.hero === h.id ? UI.jn.col : null)}<small>${esc(h.name)}</small></button>`).join('')}</div>
+    <div class="cpick">${COLS.map((c, k) => `<button class="csw ${UI.jn.col === k ? 'on' : ''}" data-act="jncol" data-c="${k}" style="background:${c.h};color:${c.tx}" ${freeC.includes(k) ? '' : 'disabled'}>${c.n}</button>`).join('')}</div>
+    <div class="startrow"><button class="btn red big" data-act="jnok">Sumarme</button></div></div>`;
+}
+async function joinSeat() {
+  const name = ($('#jnname') && $('#jnname').value.trim()) || HERO(UI.jn.hero).name, me = myPid(), j = UI.jn;
+  const r = await NET.fb.runTransaction(rref(NET.room, 'meta/seats'), seats => {
+    if (!seats) return seats;
+    if (seats.some(x => x.pid === me)) return seats;
+    if (seats.some(x => x.hero === j.hero) || seats.some(x => (x.pid || x.bot) && x.col === j.col)) return undefined;
+    const i = seats.findIndex(x => !x.bot && !x.pid); if (i < 0) return undefined;
+    seats[i] = { name, col: j.col, bot: false, lvl: 3, hero: j.hero, pid: me };
+    return seats;
+  });
+  if (!r.committed) { alertBox('Ese héroe o ese color ya los eligió otro, o la sala se llenó. Probá con otro.'); }
+}
+async function startOnline() {
+  const M = NET.meta; if (!M || M.host !== myPid()) return;
+  const seats = M.seats; if (seats.some(x => !x.bot && !x.pid)) return;
+  const R = M.rules;
+  clearSave(); UI.wonShown = false; UI.sel = -1; UI.atk = null; UI.ack = -1;
+  mk({ players: seats.map(x => ({ name: x.name, col: x.col, bot: x.bot, lvl: x.lvl || 3, hero: x.hero, pid: x.pid })), defensive: R.defensive, noDes: R.noDes, rounds: R.rounds, rev: R.rev || {} });
+  G.online = NET.room;
+  toGame(); after(); netPush(true);
+}
+function alertBox(html) { openModal(`<p>${html}</p><div class="actions"><button class="btn red" data-act="closemodal">Entendido</button></div>`); }
+Object.assign(ACTS, {
+  olpanel() { renderOnline(); },
+  olsetup() { leaveRoom(); toSetup(); setTimeout(() => { const b = $('[data-act="olcreate"]'); if (b) b.scrollIntoView({ block: 'center' }); }, 50); },
+  olcreate() { createRoom().catch(e => alertBox('No se pudo crear la sala: ' + esc(e.message || e))); },
+  oljoin() { const c = ($('#olcode').value || '').toUpperCase().trim(); if (c.length === 5) openRoom(c).catch(e => alertBox('No se pudo entrar: ' + esc(e.message || e))); },
+  olopen(d) { openRoom(d.code).catch(e => alertBox('No se pudo entrar: ' + esc(e.message || e))); },
+  olforget(d) { forgetRoom(d.code); renderOnline(); },
+  olcopy() { const i = $('#ollink'); i.select(); try { navigator.clipboard.writeText(i.value); } catch (e) { document.execCommand('copy'); } },
+  olshare() { const url = roomLink(NET.room), text = 'Sumate a mi partida de TEG: sala ' + NET.room; if (navigator.share) navigator.share({ title: 'TEG Virtual', text, url }).catch(() => { }); else window.open('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url)); },
+  olleave() { leaveRoom(); renderOnline(); },
+  olstart() { startOnline(); },
+  jnhero(d) { UI.jn.name = ($('#jnname') || {}).value || ''; if (UI.jn.name === HERO(UI.jn.hero).name) UI.jn.name = ''; UI.jn.hero = d.h; renderLobby(); },
+  jncol(d) { UI.jn.name = ($('#jnname') || {}).value || ''; if (UI.jn.name === HERO(UI.jn.hero).name) UI.jn.name = ''; UI.jn.col = +d.c; renderLobby(); },
+  jnok() { joinSeat().catch(e => alertBox('No se pudo: ' + esc(e.message || e))); if ('Notification' in window && Notification.permission === 'default') try { Notification.requestPermission(); } catch (e) { } },
+});
+
+// si el celular que movía a los bots se desconecta, otro conectado los retoma
+setInterval(() => { if (NET.on && G && G.phase !== 'over' && G.P[G.cur] && G.P[G.cur].bot && !UI.anim) { if (!(NET.lockUntil > Date.now())) netPump(); } }, 8000);
+
 /* ---------- Arranque ---------- */
 function start(d) {
+  const hm = (location.hash || '').match(/sala=([A-Z0-9]{5})/i);
+  if (hm) { renderSetup(); openRoom(hm[1]).catch(e => renderOnline('No se pudo entrar a la sala: ' + esc(e.message || e))); return; }
   if (d && d.G && d.G.phase) { G = d.G; fixOld(); UI.ack = -1; UI.wonShown = G.phase === 'over'; toGame(); after(); }
   else renderSetup();
 }
