@@ -3619,10 +3619,9 @@ function openStoryColor() {
 /* ===== Liga: armado de mesas y puntos (funciones puras) ===== */
 const LIGA_FECHAS = 3, LIGA_PTS = [5, 3, 2, 1, 0, 0], LIGA_PLAZO = 24 * 3600 * 1000;
 function ligaTableSizes(N) {
-  if (N <= 6) return [N];
-  const lo = Math.ceil(N / 6), hi = Math.floor(N / 3);
-  const k = Math.min(hi, Math.max(lo, Math.round(N / 4.5)));
-  const base = Math.floor(N / k), extra = N % k;
+  // hasta 5: una sola mesa; desde 6: mesas de 3 o 4 (6 → 3+3, 7 → 4+3, 8 → 4+4)
+  if (N <= 5) return [N];
+  const k = Math.ceil(N / 4), base = Math.floor(N / k), extra = N % k;
   return Array.from({ length: k }, (_, i) => base + (i < extra ? 1 : 0));
 }
 // arma las mesas de una fecha intentando que se crucen los que menos se enfrentaron
@@ -3979,7 +3978,7 @@ async function renderLigas(msg) {
   const rows = await Promise.all(mine.map(id => NET.fb.get(lref(id)).then(s => [id, s.val()]).catch(() => [id, null])));
   $('#setup').hidden = false; $('#game').hidden = true; $('#hNew').hidden = true;
   $('#setup').innerHTML = `<div class="sheet liga"><h2>Ligas</h2>${msg ? `<p class="olmsg">${msg}</p>` : ''}
-    <p class="note">Una liga son <b>3 fechas</b>. En cada fecha se arman mesas de 3 a 6 jugadores (sin bots), mezclando para que todos se crucen. Puntos por posición en cada mesa: <b>5 · 3 · 2 · 1</b>. Si alguien no juega su turno en 24 h, un bot lo juega por él.</p>
+    <p class="note">Una liga son <b>3 fechas</b>. Hasta 5 jugadores se juega en una sola mesa; desde 6 se arman mesas de 3 o 4 (sin bots), mezclando para que todos se crucen. Puntos por posición en cada mesa: <b>5 · 3 · 2 · 1</b>. Si alguien no juega su turno en 24 h, un bot lo juega por él.</p>
     <div class="olgrid"><div class="olcard"><h3>Crear una liga</h3>
       <label class="lgname">Nombre <input id="lgname" maxlength="28" placeholder="Ej. Liga de los jueves"></label>
       <div class="lgrev">${Object.keys(REV_RULES).map(k => `<label class="chk"><input type="checkbox" data-lgrev="${k}"><span>${REV_RULES[k].n}</span></label>`).join('')}</div>
