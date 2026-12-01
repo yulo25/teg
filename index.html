@@ -263,7 +263,7 @@ aside#side{display:flex;flex-direction:column;gap:10px;min-width:0}
 .olrow b{font-family:var(--fb);letter-spacing:.12em}.olst{flex:1;font-size:13.5px;color:#5a4a2a}.olturn{color:#a3261a}
 .olcode{font-family:var(--fb);letter-spacing:.18em;background:#1d1a14;color:#ffd75e;padding:2px 10px;border-radius:7px}
 .olseats{display:grid;gap:6px;margin:6px 0 12px}.olseat{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper)}.olseat.me{border-color:#e6b52c;box-shadow:0 0 0 2px rgba(230,181,44,.35)}
-.olseat .hav{width:34px;height:34px}.olseat i{color:#7a6a48}
+.olseat .hav{width:34px;height:34px}.olseat .dot{width:24px;height:24px;border-radius:50%;border:1.5px solid #1d1a14;flex:none}.olseat i{color:#7a6a48}
 .oljoinbox{border:2px solid #a3261a;border-radius:10px;padding:12px;margin:10px 0}.oljoinbox label{display:block;margin-bottom:8px}.oljoinbox input{font:inherit;font-size:16px;padding:6px 8px;border:1.5px solid #1d1a14;border-radius:6px;margin-left:6px}
 .hgrid.sm{grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}.hgrid.sm .hsel{display:grid;justify-items:center;gap:3px;font-size:12px}
 @media (max-width:640px){.olgrid{grid-template-columns:1fr}}
@@ -2199,7 +2199,7 @@ function showSitFx() {
 function expLoss(a, d) { let la = 0, ld = 0; for (const [al, dl, pr] of diceOut(a, d)) { la += al * pr; ld += dl * pr; } return [la, ld]; }
 function animMis(m) {
   return new Promise(res => {
-    const svg = $('#map'); if (!svg || !m) { res(); return; }
+    const svg = $('#map'); if (!svg || !m || document.hidden) { res(); return; }
     const g = document.createElementNS(SVGNS, 'g'); g.setAttribute('class', 'fxm');
     const a = CT[m.from], b = CT[m.to], dd = Math.hypot(b.x - a.x, b.y - a.y);
     const mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - 50 - dd * 0.3;
@@ -2977,7 +2977,7 @@ function pipHTML(v) { let s = ''; for (let k = 1; k <= 9; k++) s += `<i class="$
 function setFace(el, v) { const p = PIPS[v], ch = el.children; for (let k = 0; k < 9; k++) { const on = p.includes(k + 1); if (ch[k].classList.contains('p') !== on) ch[k].classList.toggle('p'); } }
 function playDuel(rolls, fast) {
   return new Promise(res => {
-    if (!rolls || !rolls.length) { res(); return; }
+    if (!rolls || !rolls.length || document.hidden) { res(); return; }
     const r = rolls[rolls.length - 1], box = $('#duel');
     const pa = G.P[r.att], pd = G.P[r.def], ca = COLS[pa.col], cd = COLS[pd.col];
     const n = Math.max(r.ar.length, r.dr.length), pairs = Math.min(r.ar.length, r.dr.length);
@@ -3614,7 +3614,7 @@ async function openRoom(code) {
   if (!s.val().state) renderLobby();
 }
 function leaveRoom() {
-  if (NET.unsub) NET.unsub(); NET.unsub = null; NET.on = false; NET.room = null; G = null;
+  if (NET.unsub) NET.unsub(); NET.unsub = null; NET.on = false; NET.room = null; G = null; document.title = 'TEG Virtual';
   try { history.replaceState(null, '', location.pathname); } catch (e) { }
 }
 function renderLobby() {
@@ -3686,6 +3686,10 @@ Object.assign(ACTS, {
 
 // si el celular que movía a los bots se desconecta, otro conectado los retoma
 setInterval(() => { if (NET.on && G && G.phase !== 'over' && G.P[G.cur] && G.P[G.cur].bot && !UI.anim) { if (!(NET.lockUntil > Date.now())) netPump(); } }, 8000);
+
+// el título de la pestaña avisa si te toca
+const _render0 = render;
+render = function () { _render0(); if (NET.on && G) document.title = humanTurn() ? '¡Te toca! · TEG Virtual' : 'TEG Virtual'; };
 
 /* ---------- Arranque ---------- */
 function start(d) {
