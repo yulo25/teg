@@ -656,11 +656,16 @@ svg#map{touch-action:none;transform-origin:0 0;backface-visibility:hidden}
 .onld{display:none;width:9px;height:9px;border-radius:50%;background:#2fbf54;box-shadow:0 0 0 2px #fff,0 0 6px #2fbf54;align-self:flex-start;margin-left:-2px;animation:onlp 2s ease-in-out infinite}
 .plg.onl .onld{display:block}
 @keyframes onlp{50%{box-shadow:0 0 0 4px rgba(47,191,84,.15)}}
+
+.hback{flex:none;width:40px;height:40px;margin-right:4px;border-radius:50%;border:1.5px solid rgba(241,229,196,.5);background:rgba(241,229,196,.08);color:#f1e5c4;font-size:22px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0 0 3px}
+.hback:hover{background:rgba(241,229,196,.18)}.hback:active{transform:scale(.94)}.hback[hidden]{display:none}
+@media (max-width:600px){.hback{width:36px;height:36px;font-size:20px}}
 </style>
 </head>
 <body>
 <div id="app">
   <header class="top">
+    <button class="hback" id="hBack" data-act="navback" aria-label="Volver a la pantalla anterior" title="Volver" hidden>←</button>
     <h1>T.E.G. Virtual</h1><small>Plan Táctico y Estratégico de la Guerra</small>
     <span class="sp"></span>
     <button class="btn sm" data-act="pitan" title="Pegarse una pitada" aria-label="Pegarse una pitada">🌿</button>
@@ -827,7 +832,7 @@ function rollTop(cands, label) {
 function mk(cfg) {
   const n = cfg.players.length;
   G = {
-    n, mode: cfg.mode === 'full' && n >= 3 ? 'full' : cfg.mode === 'short' ? 'short' : n >= 4 ? 'full' : 'short', defensive: cfg.defensive !== false, noDes: !!cfg.noDes, rmode: cfg.rounds !== false, hist: [],
+    n, mode: cfg.mode === 'full' && n >= 2 ? 'full' : cfg.mode === 'short' ? 'short' : n >= 4 ? 'full' : 'short', defensive: cfg.defensive !== false, noDes: !!cfg.noDes, rmode: cfg.rounds !== false, hist: [],
     P: cfg.players.map((p, i) => ({ i, name: p.name, col: p.col, bot: !!p.bot, focus: !!p.focus, lvl: p.ilvl || LMAP[p.lvl || 3], dlvl: p.lvl || 3, noThr: !!p.noThr, hero: p.hero || null, pid: p.pid || null, sk: p.sk || null, alive: true, cards: [], trades: 0, obj: -1, target: -1, common: false })),
     own: Array(NC).fill(-1), arm: Array(NC).fill(0),
     phase: 'claim', cur: 0, start: 0, step: '', pool: 0, poolBase: 0, turnsLeft: 0,
@@ -1194,12 +1199,13 @@ function objDone(pi) {
   const it = objItems(pi);
   return it.items.every(x => x.ok);
 }
+function CMN() { return G && G.n === 2 ? 40 : 30; } // países del objetivo común
 function win(pi, why) { if (G.winner === null) { hrec({ k: 'win', why }); G.winner = pi; G.winReason = why; G.phase = 'over'; lg('¡' + nm(pi) + ' gana la partida! ' + why + '.'); } }
 function checkWin() {
   if (G.winner !== null) return;
   const pi = G.cur, n = cnt(pi);
   if (G.mode === 'short') { if (n === NC) win(pi, 'conquistó los 50 países'); return; }
-  if (n >= 30) { win(pi, 'ocupó 30 países (objetivo común)'); return; }
+  if (n >= CMN()) { win(pi, 'ocupó ' + CMN() + ' países (objetivo común)'); return; }
   if (objDone(pi)) win(pi, 'cumplió su objetivo secreto');
 }
 const movable = c => Math.max(0, G.arm[c] - Math.max(1, G.arrived[c]));
@@ -1436,7 +1442,7 @@ function tval(c, pi, w, lvl) {
 }
 function wouldWin(c, pi) {
   const prev = G.own[c]; G.own[c] = pi; const n = cnt(pi);
-  const r = G.mode === 'short' ? n === NC : (n >= 30 || objDone(pi));
+  const r = G.mode === 'short' ? n === NC : (n >= CMN() || objDone(pi));
   G.own[c] = prev; return r;
 }
 function dval(c, pi) {
@@ -1737,7 +1743,7 @@ function botAttackPro(lvl) { // General y Mariscal: probabilidades exactas, valo
 function income(pi) { let n = 0; const b = CK.reduce((s, k) => s + (ownedFull(pi, k) ? CONTS[k].b : 0), 0); for (let c = 0; c < NC; c++) if (G.own[c] === pi) n++; return Math.max(3, Math.floor(n / 2)) + b; }
 function objProg(pi) {
   const P = G.P[pi];
-  if (G.mode !== 'full' || P.common || P.obj < 0) return Math.min(1, cnt(pi) / (G.mode === 'full' ? 30 : NC));
+  if (G.mode !== 'full' || P.common || P.obj < 0) return Math.min(1, cnt(pi) / (G.mode === 'full' ? CMN() : NC));
   const o = OBJ[P.obj];
   if (o.des) { const tn = cnt(P.target); return tn === 0 ? 1 : Math.max(0, 1 - tn / 12); }
   let have = 0, need = 0;
@@ -1747,7 +1753,7 @@ function objProg(pi) {
 }
 function evalPos(pi) {
   let v = TUNE.eInc * income(pi) + TUNE.eObj * objProg(pi) * objProg(pi) * 2;
-  if (G.mode === 'full' ? (cnt(pi) >= 30 || objDone(pi)) : cnt(pi) === NC) v += 1000;
+  if (G.mode === 'full' ? (cnt(pi) >= CMN() || objDone(pi)) : cnt(pi) === NC) v += 1000;
   v += TUNE.eCnt * Math.max(0, cnt(pi) - 20) * (G.mode === 'full' ? 1 : 0);
   let arm = 0;
   for (let c = 0; c < NC; c++) {
@@ -1773,7 +1779,7 @@ function botAttack6() {
     const ra = p > 0 ? r.ra / p : 0, mv = Math.max(1, Math.min(3, Math.round(ra)));
     const so = G.own[t], sa = G.arm[c], sd = G.arm[t];
     G.own[t] = me; G.arm[t] = mv; G.arm[c] = Math.max(1, Math.round(ra) + 1 - mv);
-    const win = G.mode === 'full' ? (cnt(me) >= 30 || objDone(me)) : cnt(me) === NC;
+    const win = G.mode === 'full' ? (cnt(me) >= CMN() || objDone(me)) : cnt(me) === NC;
     const e1 = evalPos(me);
     G.own[t] = so; G.arm[t] = Math.max(1, Math.round(D * 0.45)); G.arm[c] = 1;
     const e0 = evalPos(me);
@@ -2456,7 +2462,7 @@ function renderSetup() {
       <li><b>Generalísimo:</b> todo lo del Mariscal, pero simula futuros más largos y compara más planes antes de colocar. Además sabe que las personas son el rival a vencer: te vigila desde el arranque, detecta antes al que se escapa y lo frena entre todos. Tarda un poco más en jugar.</li></ol></details>
     <div class="modebox"><b>Reparto de países</b>
       <label class="chk"><input type="radio" name="dmode" value="" ${!su.mode ? 'checked' : ''}><span><b>Según el reglamento:</b> con 4 o más se reparten al azar con objetivo secreto; con 2 o 3 se eligen de a uno y gana quien conquista los 50.</span></label>
-      <label class="chk"><input type="radio" name="dmode" value="full" ${su.mode === 'full' ? 'checked' : ''}><span><b>Al azar con objetivo secreto</b> (también con 3 jugadores).</span></label>
+      <label class="chk"><input type="radio" name="dmode" value="full" ${su.mode === 'full' ? 'checked' : ''}><span><b>Al azar con objetivo secreto</b>, como el modo original, también con 2 o 3 jugadores. Con 2 se gana cumpliendo el objetivo o llegando a 40 países.</span></label>
       <label class="chk"><input type="radio" name="dmode" value="short" ${su.mode === 'short' ? 'checked' : ''}><span><b>Elegir país por país</b>: cada uno ocupa un país por turno y gana quien conquista los 50.</span></label></div>
     <p class="note">Si hay más de una persona en este dispositivo, se pasa entre turnos.</p>
     <label class="chk"><input type="checkbox" id="rndchk" ${su.rounds !== false ? 'checked' : ''}><span><b>Jugar por rondas</b> (como se juega habitualmente): primero una ronda en la que todos incorporan y después una en la que todos atacan. Cada vez empieza el jugador siguiente, en sentido horario. Sin tildar: cada uno incorpora al empezar su propio turno, como dice el reglamento escrito.</span></label>
@@ -2908,7 +2914,7 @@ function sideHTML() {
   const plist = `<div class="card"><h4>Jugadores</h4>
     <div class="plh"><span></span><span></span><span title="Países">Paí</span><span title="Ejércitos">Ejé</span><span title="Tarjetas">Tar</span></div>
     <div class="plist">${G.P.map(q => `<div class="pl ${q.i === G.cur && G.phase !== 'over' ? 'me' : ''} ${q.alive ? '' : 'dead'}" style="--pc:${COLS[q.col].h}" ${NET.on && q.pid && !q.bot ? `data-pid="${esc(q.pid)}"` : ''}>${pdot(q)}<span><span class="cchip" style="background:${COLS[q.col].h};color:${COLS[q.col].tx}">${esc(COLS[q.col].n)}</span>${q.sk && q.sk.esc && typeof escSVG === 'function' ? escSVG(q.sk.esc, 14) : ''}${esc(q.name)}${q.sk && q.sk.lv ? ' <small class="plv">Nv ' + q.sk.lv + '</small>' : ''}${q.sk && q.sk.t ? '<small class="ttl">«' + esc(q.sk.t) + '»</small>' : ''}${q.bot ? ' <small>(bot · ' + BOT_NAMES[q.dlvl || 3] + ')</small>' : ''}${NET.on && q.pid && !q.bot ? ONLB : ''}${q.alive && G.P.some(b => b.bot && b.alive && b.watch === q.i) ? ' <span class="aim" title="Los bots ven que va muy bien y lo están frenando">en la mira</span>' : ''}</span><span class="n">${cnt(q.i)}</span><span class="n">${armiesOf(q.i)}</span><span class="n">${q.cards.length}</span></div>`).join('')}</div>
-    <div class="rl" style="margin-top:6px">Meta común: ${G.mode === 'short' ? '50 países' : '30 países'}${G.mode === 'full' ? ' · objetivo secreto' : ''}.</div></div>`;
+    <div class="rl" style="margin-top:6px">Meta común: ${G.mode === 'short' ? '50 países' : CMN() + ' países'}${G.mode === 'full' ? ' · objetivo secreto' : ''}.</div></div>`;
   const hv = UI.hview || 'plays';
   const logc = `<div class="card wide"><div class="hhead"><h4>${hv === 'plays' ? 'Jugada a jugada' : 'Bitácora'}</h4><div class="htabs"><button class="chip ${hv === 'plays' ? 'on' : ''}" data-act="hview" data-v="plays">Jugadas</button><button class="chip ${hv === 'log' ? 'on' : ''}" data-act="hview" data-v="log">Bitácora</button></div></div>
     ${hv === 'plays' ? `<div class="hlist">${histHTML((G.hist || []).slice(-6).reverse())}</div><button class="btn alt" data-act="histall" style="margin-top:6px;width:100%">Ver historial completo</button>` : `<div id="log">${G.log.slice(-40).reverse().map(l => `<div>${esc(l)}</div>`).join('')}</div>`}</div>`;
@@ -2985,13 +2991,13 @@ function openObj() {
   const v = viewer(); if (v < 0 || G.mode !== 'full') return;
   const P = G.P[v], it = objItems(v);
   let body;
-  if (P.common) body = `<div class="ocard common"><div class="oh">Objetivo común</div><div class="seal">30</div><div class="ot">Tu objetivo secreto ya no puede cumplirse. Ahora tu meta es ocupar <b>30 países</b>.</div></div>`;
+  if (P.common) body = `<div class="ocard common"><div class="oh">Objetivo común</div><div class="seal">${CMN()}</div><div class="ot">Tu objetivo secreto ya no puede cumplirse. Ahora tu meta es ocupar <b>30 países</b>.</div></div>`;
   else {
     body = `<div class="ocard"><div class="oh">Objetivo secreto</div><div class="seal">T.E.G.</div><div class="ot secret ${UI.reveal ? 'show' : ''}" id="objtxt">${esc(OBJ[P.obj].t)}${OBJ[P.obj].des ? '<br><small>Color a destruir: <b>' + esc(COLS[G.P[P.target].col].n) + '</b>' + (COLS[G.P[P.target].col].k !== OBJ[P.obj].des ? ' (el original no está en juego o es el tuyo: pasa al jugador de tu derecha)' : '') + '</small>' : ''}</div></div>`;
     if (it && !it.des) body += `<div class="prog secret ${UI.reveal ? 'show' : ''}" id="objprog">${it.items.map(x => `<div><span>${esc(x.label)}</span><span class="${x.ok ? 'ok' : ''}">${x.k === 'tri' ? (x.ok ? 'cumplido' : 'pendiente') : x.have + ' / ' + x.need}</span></div>`).join('')}</div>`;
   }
   openModal(`<h2>Objetivo secreto de ${esc(P.name)}</h2>${G.P.filter(q => !q.bot).length > 1 ? '<p>Mirá solo si sos ' + esc(P.name) + '. Los demás no deberían ver la pantalla.</p>' : ''}${body}
-    <p>También ganás si ocupás 30 países (objetivo común).</p>
+    <p>También ganás si ocupás ${CMN()} países (objetivo común).</p>
     <div class="actions">${P.common ? '' : `<button class="btn alt" data-act="reveal">${UI.reveal ? 'Ocultar' : 'Mostrar'}</button>`}<button class="btn red" data-act="closemodal">Cerrar</button></div>`);
 }
 function openCards(trade) {
@@ -3083,7 +3089,7 @@ function askPact(t) {
 }
 function openHelp() {
   openModal(`<div class="help"><h2>Reglas del TEG</h2>
-  <h3>Cómo se gana</h3><ul><li>Cumpliendo tu objetivo secreto (4 a 6 jugadores) o llegando a <b>30 países</b>, lo que pase primero.</li><li>Con 2 o 3 jugadores, el objetivo único es conquistar los <b>50 países</b>.</li></ul>
+  <h3>Cómo se gana</h3><ul><li>Cumpliendo tu objetivo secreto o llegando a <b>30 países</b> (40 si son 2), lo que pase primero.</li><li>Con 2 o 3 jugadores, el objetivo único es conquistar los <b>50 países</b>.</li></ul>
   <h3>Armado</h3><ul><li>Tarjetas de países repartidas; un ejército por país. Dos vueltas para sumar 5 y luego 3 ejércitos.</li><li>Primera ronda: se ataca y reagrupa, sin incorporar ejércitos.</li></ul>
   <h3>Tu turno</h3><ol><li><b>Incorporar:</b> la mitad de tus países (mínimo 3), más el bonus de continentes completos, más canjes.</li><li><b>Atacar:</b> hasta 3 dados (ejércitos del país menos 1) contra hasta 3 dados de la defensa. Se comparan de mayor a menor y los empates ganan la defensa. Al conquistar pasás de 1 a 3 ejércitos.</li><li><b>Reagrupar:</b> mover ejércitos entre países propios limítrofes, dejando al menos 1. Si reagrupás, ya no atacás más. Lo que llegó por reagrupe no se mueve de nuevo.</li><li><b>Tarjeta:</b> si conquistaste (2 países si ya hiciste 3 canjes o más), pedí una. Si ya ocupás ese país, 2 ejércitos de premio ahí (3 con la regla de La Revancha).</li></ol>
   <h3>Bonus por continente</h3><table><tr><th>Continente</th><th>Ejércitos</th></tr>${CK.map(k => `<tr><td>${CONTS[k].n}</td><td>${CONTS[k].b}</td></tr>`).join('')}</table>
@@ -3871,13 +3877,13 @@ async function openRoom(code) {
   if (NET.unsub) NET.unsub();
   NET.on = true; NET.room = code; NET.ver = 0; NET.lastSent = ''; G = null; NET.meta = s.val().meta;
   rememberRoom(code);
-  try { history.replaceState(null, '', '#sala=' + code); } catch (e) { }
+  try { history.replaceState(history.state, '', '#sala=' + code); } catch (e) { }
   NET.unsub = NET.fb.onValue(rref(code), onRoom);
   if (!s.val().state) renderLobby();
 }
 function leaveRoom() {
   if (NET.unsub) NET.unsub(); NET.unsub = null; NET.on = false; NET.room = null; presDrop('room'); G = null; document.title = 'TEG Virtual';
-  try { history.replaceState(null, '', location.pathname); } catch (e) { }
+  try { history.replaceState(history.state, '', location.pathname); } catch (e) { }
 }
 function renderLobby() {
   const M = NET.meta; if (!M) return;
@@ -4105,7 +4111,7 @@ async function openLiga(id) {
   leaveRoom();
   if (NET.ligaUnsub) NET.ligaUnsub();
   NET.ligaId = id;
-  try { history.replaceState(null, '', '#liga=' + id); } catch (e) { }
+  try { history.replaceState(history.state, '', '#liga=' + id); } catch (e) { }
   NET.ligaUnsub = NET.fb.onValue(lref(id), snap => { const prev = NET.liga, L = snap.val(); NET.liga = L; const onlyPres = prev && L && JSON.stringify(Object.assign({}, prev, { pres: 0 })) === JSON.stringify(Object.assign({}, L, { pres: 0 })); if (NET.ligaId === id && !NET.on) { if (onlyPres) presPaint(); else renderLiga(); } if (!onlyPres) ligaAdvance(id).catch(() => { }); });
 }
 function ligaMesaStatus(m) { return m.result ? 'terminada' : 'en juego'; }
@@ -4528,7 +4534,7 @@ function renderMenu() {
       ${btn('help', '📖', 'Reglas', 'Reglamento completo')}
     </div></div>`;
 }
-function backBar(t) { return `<div class="backbar"><button class="btn sm alt" data-act="mhome">← Menú</button><h2>${t}</h2></div>`; }
+function backBar(t) { return `<div class="backbar"><button class="btn sm alt" data-act="navback">← Volver</button><h2>${t}</h2></div>`; }
 
 /* ---------- Pantalla de logros ---------- */
 function renderAch() {
@@ -4699,6 +4705,73 @@ function syncLigaSkins() {
 `;
   const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
 })();
+
+/* ===================== Navegación: flecha de volver y botón «atrás» del celular ===================== */
+const NAV = { key: null, scr: 'menu', i: 0, silent: false };
+const NAV_PARENT = { setup: 'menu', story: 'menu', online: 'menu', ligas: 'menu', ach: 'menu', skin: 'menu', cfg: 'menu', game: 'menu', liga: 'ligas', room: 'online' };
+function navUrl(scr, d) {
+  if (scr === 'liga' && d && d.id) return location.pathname + location.search + '#liga=' + d.id;
+  if (scr === 'room' && d && d.code) return location.pathname + location.search + '#sala=' + d.code;
+  return location.pathname + location.search;
+}
+function navMark(scr, d) {
+  if (NAV.silent) return;
+  const key = scr + (d ? ':' + JSON.stringify(d) : '');
+  if (NAV.key === key) return;
+  const first = NAV.key === null; NAV.key = key; NAV.scr = scr;
+  try {
+    if (first) history.replaceState({ teg: scr, d: d || null, i: NAV.i }, '', navUrl(scr, d));
+    else { NAV.i++; history.pushState({ teg: scr, d: d || null, i: NAV.i }, '', navUrl(scr, d)); }
+  } catch (e) { }
+  navBtn();
+}
+function navBtn() { const b = document.getElementById('hBack'); if (b) b.hidden = NAV.scr === 'menu'; }
+function navGo(scr, d) {
+  closeModal(); clearTimeout(UI.bt); if (typeof sfxStopMusic === 'function') sfxStopMusic();
+  if (NET.on && !(scr === 'room' && d && d.code === NET.room)) leaveRoom();
+  if (scr !== 'liga' && NET.ligaUnsub) { NET.ligaUnsub(); NET.ligaUnsub = null; NET.ligaId = null; }
+  if (scr === 'game') { const s = loadSave(); if (s && s.phase && s.phase !== 'over') { ACTS.resume(); return; } scr = 'menu'; }
+  if (scr === 'room') { if (d && d.code) { if (!$('#game').hidden && NET.room === d.code) return; openRoom(d.code).catch(() => navGo('online')); return; } scr = 'online'; }
+  if (!$('#game').hidden) { G = null; UI.su = scr === 'setup' ? UI.su : null; $('#game').hidden = true; $('#hNew').hidden = true; }
+  $('#setup').hidden = false;
+  if (typeof applyViewPrefs === 'function') applyViewPrefs();
+  ({
+    menu: () => renderMenu(), setup: () => renderSetup(), story: () => renderStory(), online: () => renderOnline(),
+    ligas: () => renderLigas(), liga: () => (d && d.id ? openLiga(d.id) : renderLigas()), ach: () => renderAch(), skin: () => renderSkins(), cfg: () => renderCfg(),
+  }[scr] || (() => renderMenu()))();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('popstate', e => {
+  const s = e.state; if (!s || !s.teg) return;
+  NAV.silent = true;
+  try { navGo(s.teg, s.d); } catch (err) { console.warn(err); }
+  NAV.silent = false;
+  NAV.key = s.teg + (s.d ? ':' + JSON.stringify(s.d) : ''); NAV.scr = s.teg; NAV.i = s.i || 0; navBtn();
+});
+ACTS.navback = function () {
+  if (NAV.i > 0 && history.state && history.state.teg) { history.back(); return; }
+  const p = NAV_PARENT[NAV.scr] || 'menu', d = p === 'liga' && NET.ligaId ? { id: NET.ligaId } : null;
+  NAV.silent = true; navGo(p, d); NAV.silent = false;
+  NAV.key = p + (d ? ':' + JSON.stringify(d) : ''); NAV.scr = p;
+  try { history.replaceState({ teg: p, d, i: 0 }, '', navUrl(p, d)); } catch (e) { } NAV.i = 0; navBtn();
+};
+ACTS.stback = ACTS.navback;
+ACTS.mhome = ACTS.navback;
+// cada pantalla avisa dónde estamos
+for (const [fn, scr, dd] of [
+  ['renderMenu', 'menu'], ['renderSetup', 'setup'], ['renderStory', 'story'], ['renderOnline', 'online'], ['renderLigas', 'ligas'],
+  ['renderLiga', 'liga', () => NET.ligaId ? { id: NET.ligaId } : null], ['renderLobby', 'room', () => NET.room ? { code: NET.room } : null],
+  ['renderAch', 'ach'], ['renderSkins', 'skin'], ['renderCfg', 'cfg'],
+]) {
+  const f = window[fn]; if (typeof f !== 'function') continue;
+  window[fn] = function (...a) { const r = f.apply(this, a); try { navMark(scr, dd ? dd() : null); } catch (e) { } return r; };
+}
+{
+  const tg = window.toGame;
+  window.toGame = function (...a) { const r = tg.apply(this, a); try { navMark(NET.on ? 'room' : 'game', NET.on && NET.room ? { code: NET.room } : null); } catch (e) { } return r; };
+}
+// pantalla inicial
+setTimeout(() => { if (NAV.key === null) { if (!$('#game').hidden) navMark(NET.on ? 'room' : 'game', NET.on && NET.room ? { code: NET.room } : null); else navMark(UI.scr || 'menu'); } }, 0);
 
 /* ---------- Arranque ---------- */
 function start(d) {
