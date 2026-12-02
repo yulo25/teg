@@ -4447,7 +4447,7 @@ const FICHA = {
   clasica: f => `<circle class="tk" r="16" fill="${f}"/>`,
   escudo: f => `<path class="tk" d="M-15,-16 H15 V1 Q15,12 0,19 Q-15,12 -15,1 Z" fill="${f}"/>`,
   estrella: f => `<path class="tk" d="${starD(19, 9.5, 5)}" fill="${f}"/>`,
-  chala: f => `<g><path d="M0,5 V20" stroke="#1d1a14" stroke-width="3"/><path class="tk" d="${leafPath(1.7)}" fill="${f}"/><circle r="9.6" cy="1" fill="${f}"/></g>`,
+  chala: f => `<g><path d="M0,5 V20" stroke="#1d1a14" stroke-width="3"/><path class="tk" d="${leafPath(1.7)}" fill="${f}"/><path d="${leafPath(1.7)}" fill="${f}" stroke="none"/><circle r="8.5" cy="1" fill="${f}" stroke="none"/></g>`,
   cogollo: f => `<g><path class="tk" d="M0,-20 C9,-15 15,-6 13,4 C12,12 6,17 0,19 C-6,17 -12,12 -13,4 C-15,-6 -9,-15 0,-20Z" fill="${f}"/><path d="M-8,-9 q3,-3 6,-1 M5,-11 q3,1 3,4 M-11,4 q2,-3 5,-2 M8,6 q2,-3 4,-1 M-4,13 q2,-2 4,0" stroke="#e8792b" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M-13,6 L-20,10 L-12,11Z M13,6 L20,10 L12,11Z" fill="${f}" stroke="#1d1a14" stroke-width="1.6"/></g>`,
   mate: f => `<g><path d="M6,-14 L13,-25" stroke="#c9ccd0" stroke-width="3.2" stroke-linecap="round"/><path class="tk" d="M-10,-13 H10 Q17,-5 16,5 Q14,18 0,19 Q-14,18 -16,5 Q-17,-5 -10,-13Z" fill="${f}"/><path d="M-11,-12 H11" stroke="#1d1a14" stroke-width="2.4"/></g>`,
   calavera: f => `<g><path class="tk" d="M0,-18 C11,-18 17,-10 17,-1 C17,6 13,9 11,11 V16 H-11 V11 C-13,9 -17,6 -17,-1 C-17,-10 -11,-18 0,-18Z" fill="${f}"/><circle cx="-7" cy="8" r="2.6" fill="#1d1a14" opacity=".8"/><circle cx="7" cy="8" r="2.6" fill="#1d1a14" opacity=".8"/><path d="M-4,16 V12 M0,16 V12 M4,16 V12" stroke="#1d1a14" stroke-width="1.4"/></g>`,
