@@ -336,7 +336,7 @@ aside#side{display:flex;flex-direction:column;gap:10px;min-width:0}
 #toast{position:fixed;left:50%;top:64px;transform:translate(-50%,-20px);opacity:0;z-index:90;background:#1d3a1f;color:#e8f5d8;border:2px solid #6fbf5a;border-radius:999px;padding:9px 18px;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.4);pointer-events:none;transition:opacity .3s,transform .3s;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #phasefx{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);z-index:29;pointer-events:none;display:flex;justify-content:center}
-#phasefx .pb{position:relative;width:100%;padding:14px 12px 12px;text-align:center;background:linear-gradient(90deg,rgba(20,14,6,0) 0,rgba(20,14,6,.82) 18%,rgba(20,14,6,.82) 82%,rgba(20,14,6,0) 100%);color:#f1e5c4;animation:phin 1.6s cubic-bezier(.2,.8,.3,1) both}
+#phasefx:has(.claim){z-index:60}#phasefx .pb.claim{animation-duration:3.2s}#phasefx .pb{position:relative;width:100%;padding:14px 12px 12px;text-align:center;background:linear-gradient(90deg,rgba(20,14,6,0) 0,rgba(20,14,6,.82) 18%,rgba(20,14,6,.82) 82%,rgba(20,14,6,0) 100%);color:#f1e5c4;animation:phin 1.6s cubic-bezier(.2,.8,.3,1) both}
 #phasefx .pb:before,#phasefx .pb:after{content:'';position:absolute;left:12%;right:12%;height:3px;background:var(--pc)}#phasefx .pb:before{top:0}#phasefx .pb:after{bottom:0}
 #phasefx small{display:block;font-size:12px;letter-spacing:.25em;text-transform:uppercase;color:#ffd75e;font-weight:700;margin-bottom:2px}
 #phasefx small.me{font-size:15px;color:#fff;text-shadow:0 0 12px #ffd75e}
@@ -971,6 +971,7 @@ function nextAliveFrom(i) { do { i = seatNext(i); } while (!G.P[i].alive); retur
 function advanceRound() {
   do { G.ri++; } while (G.ri < G.rorder.length && !G.P[G.rorder[G.ri]].alive);
   if (G.ri < G.rorder.length) { G.cur = G.rorder[G.ri]; beginTurn(); return; }
+  if (roundEndCheck()) return;
   if (G.rphase === 'ref') {
     G.rphase = 'atk';
     if (!G.P[G.rstart].alive) G.rstart = nextAliveFrom(G.rstart);
@@ -1162,7 +1163,7 @@ function destroyed(q) {
   cleanPacts();
   for (const h of G.P) {
     if (G.mode === 'full' && !h.common && h.obj >= 0 && OBJ[h.obj].des && h.target === q) {
-      if (h.i === me) win(me, 'destruyó al ejército ' + COLS[G.P[q].col].k + ' (su objetivo secreto)');
+      if (h.i === me) { h.desDone = true; h.desWhy = 'destruyó al ejército ' + COLS[G.P[q].col].k + ' (su objetivo secreto)'; }
       else h.common = true; // pasa en silencio al objetivo común
     }
   }
@@ -1195,18 +1196,41 @@ function objItems(pi) {
 }
 function objDone(pi) {
   const P = G.P[pi];
-  if (G.mode !== 'full' || P.common || P.obj < 0 || OBJ[P.obj].des) return false;
+  if (G.mode !== 'full' || P.obj < 0) return false;
+  if (P.desDone) return true;
+  if (P.common || OBJ[P.obj].des) return false;
   const it = objItems(pi);
   return it.items.every(x => x.ok);
 }
 function CMN() { return G && G.n === 2 ? 40 : 30; } // países del objetivo común
 function win(pi, why) { if (G.winner === null) { hrec({ k: 'win', why }); G.winner = pi; G.winReason = why; G.phase = 'over'; lg('¡' + nm(pi) + ' gana la partida! ' + why + '.'); } }
-function checkWin() {
+// Regla de la casa: quien cumple su objetivo gana recién cuando termina la ronda, si lo sigue cumpliendo.
+function winWhy(pi) {
+  const n = cnt(pi), P = G.P[pi];
+  if (G.mode === 'short') return n === NC ? 'conquistó los 50 países' : '';
+  if (P.desDone && P.desWhy) return P.desWhy;
+  if (objDone(pi)) return 'cumplió su objetivo secreto';
+  if (n >= CMN()) return 'ocupó ' + CMN() + ' países (objetivo común)';
+  return '';
+}
+function checkWin() { // durante la ronda solo se gana si quedó un único jugador
   if (G.winner !== null) return;
-  const pi = G.cur, n = cnt(pi);
-  if (G.mode === 'short') { if (n === NC) win(pi, 'conquistó los 50 países'); return; }
-  if (n >= CMN()) { win(pi, 'ocupó ' + CMN() + ' países (objetivo común)'); return; }
-  if (objDone(pi)) win(pi, 'cumplió su objetivo secreto');
+  const alive = G.P.filter(p => p.alive);
+  if (alive.length === 1) win(alive[0].i, 'es el último ejército en pie');
+}
+function noteClaim() { // al terminar su turno, avisa si cumple
+  if (G.winner !== null || G.inSim) return;
+  const pi = G.cur; if (!winWhy(pi)) return;
+  G.claim = G.claim || {}; if (G.claim[pi] === G.turnNo) return; G.claim[pi] = G.turnNo;
+  hrec({ k: 'ok' }); lg('¡' + nm(pi) + ' cumple su objetivo! Gana si lo mantiene hasta que termine la ronda.');
+}
+function roundEndCheck() {
+  if (G.winner !== null) return true;
+  const c = G.P.filter(p => p.alive && winWhy(p.i));
+  if (!c.length) { G.claim = {}; return false; }
+  c.sort((a, b) => cnt(b.i) - cnt(a.i) || armiesOf(b.i) - armiesOf(a.i));
+  const w = c[0], why = winWhy(w.i) + ' y lo mantuvo hasta el final de la ronda' + (c.length > 1 ? ' (desempate: más países)' : '');
+  G.cur = w.i; win(w.i, why); return true;
 }
 const movable = c => Math.max(0, G.arm[c] - Math.max(1, G.arrived[c]));
 function canRegroup(from, to) {
@@ -1257,13 +1281,15 @@ function claimCard() {
 }
 function endTurn() {
   if (G.pend) return false;
-  checkWin();
+  checkWin(); noteClaim();
   if (G.winner !== null) return true;
   const me = G.cur;
   G.pacts = G.pacts.filter(x => !(x.breaker !== null && x.until === me));
   G.played[me] = true; G.arrived.fill(0);
   if (G.rmode) { advanceRound(); return true; }
   do { G.cur = seatNext(G.cur); } while (!G.P[G.cur].alive);
+  if (!G.P[G.lapStart].alive) G.lapStart = nextAliveFrom(G.lapStart);
+  if (G.cur === G.lapStart && roundEndCheck()) return true;
   beginTurn();
   return true;
 }
@@ -2307,6 +2333,7 @@ function sfxEvents() {
   let k = n - UI.sfxN; UI.sfxN = n; if (!k) return;
   const fresh = []; for (let i = G.hist.length - 1; i >= 0 && k > 0; i--) { const ev = G.hist[i].ev, pp = G.hist[i].p; for (let j = ev.length - 1; j >= 0 && k > 0; j--, k--) { fresh.push(ev[j]); if (ev[j].k === 'oc' && G.P[pp] && G.P[pp].sk && G.P[pp].sk.x && typeof conqFx === 'function') { const c = ev[j].to; setTimeout(() => conqFx(c, G.P[pp].sk.x), 60); } } }
   const now = Date.now();
+  if (fresh.some(e => e.k === 'ok')) { const T = G.hist[G.hist.length - 1]; if (T) claimFx(T.p); }
   if (fresh.some(e => e.k === 'el')) { sfx('out'); UI.sfxConqT = now; return; }
   if (fresh.some(e => e.k === 'oc') && UI.sfxConqTurn !== G.turnNo && !(UI.sfxConqT > now - 1800)) { UI.sfxConqT = now; UI.sfxConqTurn = G.turnNo; sfx('conq', 0.8); }
   else if (fresh.some(e => e.k === 'cd')) sfx('card');
@@ -2342,6 +2369,14 @@ function phaseNow() {
   else { const T = G.hist && G.hist[G.hist.length - 1]; reg = !!G.regrouped || !!(T && T.p === G.cur && !T.setup && T.ph === 'atk' && T.ev.some(e => e.k === 'rg')); }
   if (G.step === 'card' && !reg) return null;
   return reg ? ['reg', 'Reagrupar'] : ['atk', 'Ataque'];
+}
+function claimFx(pi) {
+  const box = $('#mapbox'), p = G.P[pi]; if (!box || !p) return;
+  const c = COLS[p.col] || COLS[0]; let fx = $('#phasefx'); if (fx) fx.remove();
+  fx = document.createElement('div'); fx.id = 'phasefx';
+  fx.innerHTML = `<div class="pb claim" style="--pc:${c.h};--pcl:${c.k === 'negro' ? '#b9b9c6' : c.h}"><small>⚑ ¡Atención!</small><h2>¡Cumple su objetivo!</h2><div class="who"><i></i><b>${c.n}</b><span>· ${esc(p.name)} gana si lo mantiene hasta que termine la ronda</span></div></div>`;
+  box.appendChild(fx); clearTimeout(UI.phT); UI.phT = setTimeout(() => { if (fx.parentNode) fx.remove(); }, 3200);
+  sfx('conq'); UI.sitUntil = Math.max(UI.sitUntil || 0, Date.now() + 2600);
 }
 function phaseFx() {
   const ph = phaseNow(); if (!ph) return false;
@@ -2807,6 +2842,7 @@ function turnBody(T) {
     else if (e.k === 'rg') out.push(`<div class="hl"><span class="hi">↔</span>Reagrupó ${e.n}: ${cn(e.f)} → ${cn(e.to)}</div>`);
     else if (e.k === 'cd') { const see = e.prem || (!G.P[T.p].bot && viewer() === T.p); out.push(`<div class="hl"><span class="hi">▭</span>${see ? `Recibió la tarjeta de ${cn(e.c)}${e.prem ? ' · <b>+' + (e.pn || 2) + ' de premio</b>' : ''}` : 'Recibió una tarjeta'}</div>`); }
     else if (e.k === 'el') out.push(`<div class="hl hbig"><span class="hi">☠</span>¡Eliminó a ${esc(G.P[e.q].name)}!${e.inh ? ` Hereda ${e.inh} tarjeta${e.inh > 1 ? 's' : ''}.` : ''}</div>`);
+    else if (e.k === 'ok') out.push(`<div class="hl hbig"><span class="hi">⚑</span>¡Cumple su objetivo! Gana si lo mantiene hasta que termine la ronda.</div>`);
     else if (e.k === 'win') out.push(`<div class="hl hbig"><span class="hi">★</span>¡Ganó la partida! ${esc(e.why)}.</div>`);
     i++;
   }
@@ -2913,7 +2949,7 @@ function sideHTML() {
     <button class="btn alt sm" data-act="cont">Continentes</button></div></div>`;
   const plist = `<div class="card"><h4>Jugadores</h4>
     <div class="plh"><span></span><span></span><span title="Países">Paí</span><span title="Ejércitos">Ejé</span><span title="Tarjetas">Tar</span></div>
-    <div class="plist">${G.P.map(q => `<div class="pl ${q.i === G.cur && G.phase !== 'over' ? 'me' : ''} ${q.alive ? '' : 'dead'}" style="--pc:${COLS[q.col].h}" ${NET.on && q.pid && !q.bot ? `data-pid="${esc(q.pid)}"` : ''}>${pdot(q)}<span><span class="cchip" style="background:${COLS[q.col].h};color:${COLS[q.col].tx}">${esc(COLS[q.col].n)}</span>${q.sk && q.sk.esc && typeof escSVG === 'function' ? escSVG(q.sk.esc, 14) : ''}${esc(q.name)}${q.sk && q.sk.lv ? ' <small class="plv">Nv ' + q.sk.lv + '</small>' : ''}${q.sk && q.sk.t ? '<small class="ttl">«' + esc(q.sk.t) + '»</small>' : ''}${q.bot ? ' <small>(bot · ' + BOT_NAMES[q.dlvl || 3] + ')</small>' : ''}${NET.on && q.pid && !q.bot ? ONLB : ''}${q.alive && G.P.some(b => b.bot && b.alive && b.watch === q.i) ? ' <span class="aim" title="Los bots ven que va muy bien y lo están frenando">en la mira</span>' : ''}</span><span class="n">${cnt(q.i)}</span><span class="n">${armiesOf(q.i)}</span><span class="n">${q.cards.length}</span></div>`).join('')}</div>
+    <div class="plist">${G.P.map(q => `<div class="pl ${q.i === G.cur && G.phase !== 'over' ? 'me' : ''} ${q.alive ? '' : 'dead'}" style="--pc:${COLS[q.col].h}" ${NET.on && q.pid && !q.bot ? `data-pid="${esc(q.pid)}"` : ''}>${pdot(q)}<span><span class="cchip" style="background:${COLS[q.col].h};color:${COLS[q.col].tx}">${esc(COLS[q.col].n)}</span>${q.sk && q.sk.esc && typeof escSVG === 'function' ? escSVG(q.sk.esc, 14) : ''}${esc(q.name)}${q.sk && q.sk.lv ? ' <small class="plv">Nv ' + q.sk.lv + '</small>' : ''}${q.sk && q.sk.t ? '<small class="ttl">«' + esc(q.sk.t) + '»</small>' : ''}${q.bot ? ' <small>(bot · ' + BOT_NAMES[q.dlvl || 3] + ')</small>' : ''}${NET.on && q.pid && !q.bot ? ONLB : ''}${G.claim && G.claim[q.i] && q.alive && G.phase === 'play' && winWhy(q.i) ? ' <span class="aim" style="background:#1f8a3b">⚑ cumple</span>' : ''}${q.alive && G.P.some(b => b.bot && b.alive && b.watch === q.i) ? ' <span class="aim" title="Los bots ven que va muy bien y lo están frenando">en la mira</span>' : ''}</span><span class="n">${cnt(q.i)}</span><span class="n">${armiesOf(q.i)}</span><span class="n">${q.cards.length}</span></div>`).join('')}</div>
     <div class="rl" style="margin-top:6px">Meta común: ${G.mode === 'short' ? '50 países' : CMN() + ' países'}${G.mode === 'full' ? ' · objetivo secreto' : ''}.</div></div>`;
   const hv = UI.hview || 'plays';
   const logc = `<div class="card wide"><div class="hhead"><h4>${hv === 'plays' ? 'Jugada a jugada' : 'Bitácora'}</h4><div class="htabs"><button class="chip ${hv === 'plays' ? 'on' : ''}" data-act="hview" data-v="plays">Jugadas</button><button class="chip ${hv === 'log' ? 'on' : ''}" data-act="hview" data-v="log">Bitácora</button></div></div>
@@ -3089,7 +3125,7 @@ function askPact(t) {
 }
 function openHelp() {
   openModal(`<div class="help"><h2>Reglas del TEG</h2>
-  <h3>Cómo se gana</h3><ul><li>Cumpliendo tu objetivo secreto o llegando a <b>30 países</b> (40 si son 2), lo que pase primero.</li><li>Con 2 o 3 jugadores, el objetivo único es conquistar los <b>50 países</b>.</li></ul>
+  <h3>Cómo se gana</h3><ul><li>Cumpliendo tu objetivo secreto o llegando a <b>30 países</b> (40 si son 2). <b>Se gana al terminar la ronda:</b> si cumplís tu objetivo en tu turno, tenés que mantenerlo hasta que juegue el último de la ronda. Si al final de la ronda lo cumplen varios, gana el que tiene más países.</li><li>Con 2 o 3 jugadores, el objetivo único es conquistar los <b>50 países</b>.</li></ul>
   <h3>Armado</h3><ul><li>Tarjetas de países repartidas; un ejército por país. Dos vueltas para sumar 5 y luego 3 ejércitos.</li><li>Primera ronda: se ataca y reagrupa, sin incorporar ejércitos.</li></ul>
   <h3>Tu turno</h3><ol><li><b>Incorporar:</b> la mitad de tus países (mínimo 3), más el bonus de continentes completos, más canjes.</li><li><b>Atacar:</b> hasta 3 dados (ejércitos del país menos 1) contra hasta 3 dados de la defensa. Se comparan de mayor a menor y los empates ganan la defensa. Al conquistar pasás de 1 a 3 ejércitos.</li><li><b>Reagrupar:</b> mover ejércitos entre países propios limítrofes, dejando al menos 1. Si reagrupás, ya no atacás más. Lo que llegó por reagrupe no se mueve de nuevo.</li><li><b>Tarjeta:</b> si conquistaste (2 países si ya hiciste 3 canjes o más), pedí una. Si ya ocupás ese país, 2 ejércitos de premio ahí (3 con la regla de La Revancha).</li></ol>
   <h3>Bonus por continente</h3><table><tr><th>Continente</th><th>Ejércitos</th></tr>${CK.map(k => `<tr><td>${CONTS[k].n}</td><td>${CONTS[k].b}</td></tr>`).join('')}</table>
@@ -3594,7 +3630,7 @@ function openChapter(i) {
     <p>${txt}</p><p class="hquote">“${esc(b.say.start)}”</p>
     <ul class="stinfo"><li><b>Rivales:</b> ${C.riv} (${LVNAME(C.lv)}${C.bl !== C.lv ? `; el jefe juega como ${LVNAME(C.bl)}` : ''})</li>
       <li><b>Reglas:</b> ${Object.keys(C.rev).length ? Object.keys(C.rev).map(k => esc(REV_RULES[k].n)).join(', ') : 'reglamento clásico'}</li>
-      <li><b>Para ganar:</b> cumplí tu objetivo secreto o llegá a 30 países.</li></ul>
+      <li><b>Para ganar:</b> cumplí tu objetivo secreto o llegá a 30 países, y mantenelo hasta que termine la ronda.</li></ul>
     <p class="note">${esc(C.tip)}</p>
     <div class="actions"><button class="btn alt" data-act="closemodal">Volver</button><button class="btn red" data-act="stgo" data-i="${i}">¡A la batalla!</button></div></div></div>`, true);
 }
