@@ -224,7 +224,7 @@ aside#side{display:flex;flex-direction:column;gap:10px;min-width:0}
 
 .hhead{display:flex;justify-content:space-between;align-items:center;gap:6px}.hhead h4{margin:0}
 .htabs{display:flex;gap:4px}.htabs .chip{font-size:11.5px;padding:2px 8px;cursor:pointer}
-.hlist{display:flex;flex-direction:column;gap:5px;margin-top:6px;max-height:420px;overflow:auto}
+.hlist{display:flex;flex-direction:column;gap:5px;margin-top:6px;max-height:420px;overflow-y:auto;overflow-x:hidden}
 .hlist.big{max-height:62dvh}
 .hturn{border:1.5px solid var(--line);border-radius:8px;background:rgba(255,255,255,.35)}
 .hturn.live{border-color:#e6b52c;box-shadow:0 0 0 1.5px #e6b52c}
@@ -235,7 +235,8 @@ aside#side{display:flex;flex-direction:column;gap:10px;min-width:0}
 .hlab{font-size:11px;color:#7a6a48;text-transform:uppercase;letter-spacing:.04em}
 .hs{margin-left:auto;font-size:12px;color:#4a3a22}
 .hb{padding:2px 8px 8px 8px;display:flex;flex-direction:column;gap:5px;font-size:13px}
-.hl{display:flex;gap:6px;align-items:baseline;line-height:1.35}.hi{width:16px;flex:none;text-align:center;color:#7a4a22;font-weight:700}
+.hl{display:flex;gap:6px;align-items:baseline;line-height:1.35}.hx{flex:1;min-width:0;overflow-wrap:anywhere}
+.hplc{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.hplc span{background:rgba(122,74,34,.1);border:1px solid rgba(122,74,34,.25);border-radius:999px;padding:0 7px;font-size:.92em;white-space:nowrap}.hplc b{color:#2f6b2a}.hi{width:16px;flex:none;text-align:center;color:#7a4a22;font-weight:700}
 .hbig{font-weight:700;color:#8c2a1c}.hmut{color:#8a7a58;font-style:italic;font-size:13px}
 .hcomb{border-left:3px solid #a3261a;padding:3px 0 3px 7px;background:rgba(163,38,26,.05);border-radius:0 6px 6px 0}
 .hch{display:flex;gap:5px;align-items:baseline;flex-wrap:wrap}.hwho{font-size:12px;color:#7a6a48}.hsum{margin-left:auto;font-size:11.5px;color:#4a3a22}
@@ -2771,7 +2772,7 @@ function rollRow(e, P) {
 function turnBody(T) {
   const out = [], ev = T.ev; let i = 0;
   const pls = ev.filter(e => e.k === 'pl');
-  if (pls.length) out.push(`<div class="hl"><span class="hi">＋</span>Colocó ${pls.reduce((s, e) => s + e.n, 0)}: ${pls.map(e => `${cn(e.c)} <b>+${e.n}</b>`).join(', ')}</div>`);
+  if (pls.length) { const tot = pls.reduce((s, e) => s + e.n, 0); out.push(`<div class="hl"><span class="hi">＋</span>Colocó ${tot} ejército${tot > 1 ? 's' : ''}: <span class="hplc">${pls.map(e => `<span>${cn(e.c)} <b>+${e.n}</b></span>`).join('')}</span></div>`); }
   while (i < ev.length) {
     const e = ev[i];
     if (e.k === 'pl') { i++; continue; }
@@ -2797,7 +2798,7 @@ function turnBody(T) {
     else if (e.k === 'win') out.push(`<div class="hl hbig"><span class="hi">★</span>¡Ganó la partida! ${esc(e.why)}.</div>`);
     i++;
   }
-  return out.join('') || '<div class="hl hmut">No hizo nada en este turno.</div>';
+  return out.map(h => h.replace(/^(<div class="hl[^"]*"><span class="hi">[^<]*<\/span>)([\s\S]*)<\/div>$/, '$1<span class="hx">$2</span></div>')).join('') || '<div class="hl hmut">No hizo nada en este turno.</div>';
 }
 function turnSum(T) {
   const at = T.ev.filter(e => e.k === 'at'), oc = T.ev.filter(e => e.k === 'oc').length, pl = T.ev.filter(e => e.k === 'pl').reduce((s, e) => s + e.n, 0);
