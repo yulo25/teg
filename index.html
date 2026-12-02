@@ -827,7 +827,7 @@ function rollTop(cands, label) {
 function mk(cfg) {
   const n = cfg.players.length;
   G = {
-    n, mode: n >= 4 ? 'full' : 'short', defensive: cfg.defensive !== false, noDes: !!cfg.noDes, rmode: cfg.rounds !== false, hist: [],
+    n, mode: cfg.mode === 'full' && n >= 3 ? 'full' : cfg.mode === 'short' ? 'short' : n >= 4 ? 'full' : 'short', defensive: cfg.defensive !== false, noDes: !!cfg.noDes, rmode: cfg.rounds !== false, hist: [],
     P: cfg.players.map((p, i) => ({ i, name: p.name, col: p.col, bot: !!p.bot, focus: !!p.focus, lvl: p.ilvl || LMAP[p.lvl || 3], dlvl: p.lvl || 3, noThr: !!p.noThr, hero: p.hero || null, pid: p.pid || null, sk: p.sk || null, alive: true, cards: [], trades: 0, obj: -1, target: -1, common: false })),
     own: Array(NC).fill(-1), arm: Array(NC).fill(0),
     phase: 'claim', cur: 0, start: 0, step: '', pool: 0, poolBase: 0, turnsLeft: 0,
@@ -2420,7 +2420,7 @@ function openHeroColor() {
     <div class="actions"><button class="btn alt" data-act="hback">Cambiar héroe</button><button class="btn red" data-act="hok">Listo</button></div></div></div>`, true);
 }
 function renderSetup() {
-  if (!UI.su) UI.su = { n: 4, rows: suDefault(4), defensive: true, noDes: false, rounds: true, rev: {} };
+  if (!UI.su) UI.su = { n: 4, rows: suDefault(4), defensive: true, noDes: false, rounds: true, rev: {}, mode: '' };
   if (!UI.su.rev) UI.su.rev = {};
   const su = UI.su, saved = loadSave();
   const used = su.rows.map(r => r.col);
@@ -2454,13 +2454,14 @@ function renderSetup() {
       <li><b>General:</b> planifica campañas concentrando fuerzas, apunta al que va ganando, corta los bonus de continentes rivales, guarda reservas y no malgasta tarjetas con premio.</li>
       <li><b>Mariscal:</b> todo lo del General y además, antes de colocar, simula decenas de veces la ronda siguiente para elegir dónde concentrar el ataque. Adivina el objetivo de cada rival por cómo juega y lo frena cuando está por cumplirlo.</li>
       <li><b>Generalísimo:</b> todo lo del Mariscal, pero simula futuros más largos y compara más planes antes de colocar. Además sabe que las personas son el rival a vencer: te vigila desde el arranque, detecta antes al que se escapa y lo frena entre todos. Tarda un poco más en jugar.</li></ol></details>
-    <p class="note">${su.n >= 4
-      ? 'Con 4 a 6 jugadores se reparten las tarjetas de países y cada uno recibe un objetivo secreto. Gana quien lo cumple o llega a 30 países.'
-      : 'Con 2 o 3 jugadores no hay objetivos secretos: el objetivo único es conquistar los 50 países. Los países se eligen de a uno por turno.'}
-      Si hay más de una persona, el dispositivo se pasa entre turnos.</p>
+    <div class="modebox"><b>Reparto de países</b>
+      <label class="chk"><input type="radio" name="dmode" value="" ${!su.mode ? 'checked' : ''}><span><b>Según el reglamento:</b> con 4 o más se reparten al azar con objetivo secreto; con 2 o 3 se eligen de a uno y gana quien conquista los 50.</span></label>
+      <label class="chk"><input type="radio" name="dmode" value="full" ${su.mode === 'full' ? 'checked' : ''}><span><b>Al azar con objetivo secreto</b> (también con 3 jugadores).</span></label>
+      <label class="chk"><input type="radio" name="dmode" value="short" ${su.mode === 'short' ? 'checked' : ''}><span><b>Elegir país por país</b>: cada uno ocupa un país por turno y gana quien conquista los 50.</span></label></div>
+    <p class="note">Si hay más de una persona en este dispositivo, se pasa entre turnos.</p>
     <label class="chk"><input type="checkbox" id="rndchk" ${su.rounds !== false ? 'checked' : ''}><span><b>Jugar por rondas</b> (como se juega habitualmente): primero una ronda en la que todos incorporan y después una en la que todos atacan. Cada vez empieza el jugador siguiente, en sentido horario. Sin tildar: cada uno incorpora al empezar su propio turno, como dice el reglamento escrito.</span></label>
     <label class="chk"><input type="checkbox" id="defchk" ${su.defensive ? 'checked' : ''}><span><b>Canje defensivo</b> (variante del reglamento): permite canjear al final del turno, después de atacar, y poner esos ejércitos en el último país conquistado.</span></label>
-    <label class="chk"><input type="checkbox" id="deschk" ${su.noDes ? 'checked' : ''}><span><b>Sin objetivos de destruir un ejército</b>: se reparten solo los 9 objetivos de ocupación (rige para 4 a 6 jugadores; con 2–3 ya se juega solo a 50 países).</span></label>
+    <label class="chk"><input type="checkbox" id="deschk" ${su.noDes ? 'checked' : ''}><span><b>Sin objetivos de destruir un ejército</b>: se reparten solo los 9 objetivos de ocupación (rige cuando hay objetivos secretos).</span></label>
     <div class="revbox"><h4>Reglas de TEG La Revancha</h4><p class="note" style="margin:0 0 4px">Opcionales: tildá las que quieras sumar. Están adaptadas al mapa de 50 países.</p>
       ${Object.keys(REV_RULES).map(k => `<label class="chk"><input type="checkbox" data-rev="${k}" ${su.rev[k] ? 'checked' : ''}><span><b>${REV_RULES[k].n}:</b> ${REV_RULES[k].d}</span></label>`).join('')}</div>
     <div class="startrow"><button class="btn red big" data-act="start">Repartir y empezar</button><button class="btn big" data-act="olcreate">Crear sala en línea</button></div>
@@ -3265,7 +3266,7 @@ const ACTS = {
     ACTS.abandon();
   },
   abandon() { clearTimeout(UI.bt); closeModal(); closeDock(); if (NET.on) { const lid = G && G.liga && G.liga.id; leaveRoom(); if (lid) openLiga(lid); else renderOnline(); return; } clearSave(); if (G && G.story) { G = null; renderStory(); return; } toSetup(); },
-  'su-n'(d) { const n = +d.n; UI.su = { n, rows: suDefault(n), defensive: UI.su ? UI.su.defensive : true, noDes: UI.su ? UI.su.noDes : false, rounds: UI.su ? UI.su.rounds !== false : true, rev: UI.su ? UI.su.rev || {} : {} }; renderSetup(); },
+  'su-n'(d) { const n = +d.n; UI.su = { n, rows: suDefault(n), defensive: UI.su ? UI.su.defensive : true, noDes: UI.su ? UI.su.noDes : false, rounds: UI.su ? UI.su.rounds !== false : true, rev: UI.su ? UI.su.rev || {} : {}, mode: UI.su ? UI.su.mode || '' : '' }; renderSetup(); },
   start() {
     const su = UI.su; su.defensive = $('#defchk').checked; su.noDes = $('#deschk').checked; su.rounds = $('#rndchk').checked;
     const free = HEROES.map(h => h.id).filter(id => !su.rows.some(r => r.hero === id)).sort(() => Math.random() - .5);
@@ -3273,7 +3274,7 @@ const ACTS = {
     const names = su.rows.map(r => r.name.trim() || 'Jugador');
     clearSave(); UI.wonShown = false; UI.sel = -1; UI.atk = null; UI.ack = -1;
     const meRow = su.rows.findIndex(r => !r.bot), msk = typeof mySkin === 'function' ? mySkin() : null;
-    mk({ players: su.rows.map((r, i) => ({ name: names[i], col: r.col, bot: r.bot, lvl: r.lvl || 3, hero: r.hero || null, pid: i === meRow && msk ? NET.user.uid : null, sk: i === meRow ? msk : null })), defensive: su.defensive, noDes: su.noDes, rounds: su.rounds !== false, rev: Object.assign({}, su.rev) });
+    mk({ players: su.rows.map((r, i) => ({ name: names[i], col: r.col, bot: r.bot, lvl: r.lvl || 3, hero: r.hero || null, pid: i === meRow && msk ? NET.user.uid : null, sk: i === meRow ? msk : null })), defensive: su.defensive, noDes: su.noDes, rounds: su.rounds !== false, rev: Object.assign({}, su.rev), mode: su.mode || '' });
     toGame(); after();
   },
   resume() { const s = loadSave(); if (!s) return; G = s; fixOld(); if (!G.hist) G.hist = []; UI.wonShown = false; UI.sel = -1; UI.atk = null; UI.ack = -1; toGame(); after(); },
@@ -3483,6 +3484,7 @@ document.addEventListener('change', e => {
   if (t.dataset.pd) { const pd = UI.pactDraft; pd[t.dataset.pd] = t.dataset.pd === 'type' ? t.value : +t.value; openPacts(); }
   if (t.id === 'defchk') UI.su.defensive = t.checked;
   if (t.id === 'deschk') UI.su.noDes = t.checked;
+  if (t.name === 'dmode' && UI.su) UI.su.mode = t.value;
   if (t.id === 'rndchk') UI.su.rounds = t.checked;
   if (t.dataset.rev && UI.su) UI.su.rev[t.dataset.rev] = t.checked;
 });
@@ -3853,7 +3855,7 @@ async function createRoom() {
     return s;
   });
   const code = newCode();
-  await NET.fb.set(rref(code), { meta: { seats, host: me, rules: { defensive: su.defensive, noDes: su.noDes, rounds: su.rounds !== false, rev: Object.assign({}, su.rev) }, created: Date.now() }, ver: 0 });
+  await NET.fb.set(rref(code), { meta: { seats, host: me, rules: { defensive: su.defensive, noDes: su.noDes, rounds: su.rounds !== false, rev: Object.assign({}, su.rev), mode: su.mode || '' }, created: Date.now() }, ver: 0 });
   rememberRoom(code); openRoom(code);
 }
 async function openRoom(code) {
@@ -3920,7 +3922,7 @@ async function startOnline() {
   const seats = M.seats; if (seats.some(x => !x.bot && !x.pid)) return;
   const R = M.rules;
   clearSave(); UI.wonShown = false; UI.sel = -1; UI.atk = null; UI.ack = -1;
-  mk({ players: seats.map(x => ({ name: x.name, col: x.col, bot: x.bot, lvl: x.lvl || 3, hero: x.hero, pid: x.pid, sk: x.sk || null })), defensive: R.defensive, noDes: R.noDes, rounds: R.rounds, rev: R.rev || {} });
+  mk({ players: seats.map(x => ({ name: x.name, col: x.col, bot: x.bot, lvl: x.lvl || 3, hero: x.hero, pid: x.pid, sk: x.sk || null })), defensive: R.defensive, noDes: R.noDes, rounds: R.rounds, rev: R.rev || {}, mode: R.mode || '' });
   G.online = NET.room;
   toGame(); after(); netPush(true);
 }
@@ -4072,6 +4074,7 @@ async function renderLigas(msg) {
     <p class="note">Una liga son <b>3 fechas</b>. Hasta 5 jugadores se juega en una sola mesa; desde 6 se arman mesas de 3 o 4 (sin bots), mezclando para que todos se crucen. Puntos por posición en cada mesa: <b>5 · 3 · 2 · 1</b>. Si alguien no juega su turno en 24 h, un bot lo juega por él.</p>
     <div class="olgrid"><div class="olcard"><h3>Crear una liga</h3>
       <label class="lgname">Nombre <input id="lgname" maxlength="28" placeholder="Ej. Liga de los jueves"></label>
+      <div class="lgmode"><b>Mesas de 3:</b> <label class="chk"><input type="radio" name="lgmode" value="full" checked><span>Reparto al azar con objetivo secreto</span></label><label class="chk"><input type="radio" name="lgmode" value=""><span>Elegir país por país, gana quien conquista los 50</span></label></div>
       <div class="lgrev">${Object.keys(REV_RULES).map(k => `<label class="chk"><input type="checkbox" data-lgrev="${k}"><span>${REV_RULES[k].n}</span></label>`).join('')}</div>
       <button class="btn red" data-act="lgcreate">Crear liga</button></div>
       <div class="olcard"><h3>Unirme con un código</h3><p>Pedí el código de 6 letras o el link de la liga.</p>
@@ -4082,8 +4085,9 @@ async function renderLigas(msg) {
 async function createLiga() {
   const name = ($('#lgname').value || '').trim() || 'Liga de ' + (NET.user.displayName || 'amigos');
   const rev = {}; document.querySelectorAll('[data-lgrev]').forEach(x => { if (x.checked) rev[x.dataset.lgrev] = true; });
+  const lm = document.querySelector('[name=lgmode]:checked'), mode = lm ? lm.value : 'full';
   const id = newLigaId(), u = NET.user;
-  await NET.fb.set(lref(id), { name, owner: u.uid, created: Date.now(), status: 'abierta', cur: 0, rules: { rev, defensive: true, noDes: false, rounds: true },
+  await NET.fb.set(lref(id), { name, owner: u.uid, created: Date.now(), status: 'abierta', cur: 0, rules: { rev, defensive: true, noDes: false, rounds: true, mode },
     members: { [u.uid]: { name: (u.displayName || 'Jugador').split(' ')[0], photo: u.photoURL || '', hero: null, t: Date.now() } } });
   await NET.fb.set(uref('leagues/' + id), Date.now()); NET.myLigas = [...new Set([...(NET.myLigas || []), id])]; presSync();
   openLiga(id);
@@ -4160,7 +4164,7 @@ async function ligaCrearFecha(id, fi) {
       return uid ? { name: m.name, col, bot: false, lvl: 3, hero: h, pid: uid, sk: m.sk || null } : { name: HERO(h).name, col: cols[k], bot: true, lvl: 4, hero: h, pid: null };
     }).sort(() => Math.random() - .5);
     const R = L.rules || {};
-    mk({ players: seats.map(x => ({ name: x.name, col: x.col, bot: x.bot, lvl: x.lvl, hero: x.hero, pid: x.pid, sk: x.sk || null })), defensive: R.defensive !== false, noDes: !!R.noDes, rounds: R.rounds !== false, rev: R.rev || {} });
+    mk({ players: seats.map(x => ({ name: x.name, col: x.col, bot: x.bot, lvl: x.lvl, hero: x.hero, pid: x.pid, sk: x.sk || null })), defensive: R.defensive !== false, noDes: !!R.noDes, rounds: R.rounds !== false, rev: R.rev || {}, mode: R.mode === undefined ? 'full' : R.mode });
     G.liga = { id, f: fi, m: mesas.length }; G.turnT = Date.now();
     const st = packG();
     await NET.fb.set(rref(code), { meta: { seats, host: L.owner, rules: R, league: { id, f: fi, m: mesas.length }, created: Date.now() }, state: st, ver: 1, t: Date.now(), cur: G.cur, phase: G.phase });
