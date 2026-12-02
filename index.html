@@ -1207,6 +1207,7 @@ function win(pi, why) { if (G.winner === null) { hrec({ k: 'win', why }); G.winn
 // Regla de la casa: quien cumple su objetivo gana recién cuando termina la ronda, si lo sigue cumpliendo.
 function winWhy(pi) {
   const n = cnt(pi), P = G.P[pi];
+  if (P.quit) return ''; // abandonó: perdió, no puede ganar
   if (G.mode === 'short') return n === NC ? 'conquistó los 50 países' : '';
   if (P.desDone && P.desWhy) return P.desWhy;
   if (objDone(pi)) return 'cumplió su objetivo secreto';
@@ -1215,8 +1216,9 @@ function winWhy(pi) {
 }
 function checkWin() { // durante la ronda solo se gana si quedó un único jugador
   if (G.winner !== null) return;
-  const alive = G.P.filter(p => p.alive);
+  const alive = G.P.filter(p => p.alive), live = alive.filter(p => !p.quit);
   if (alive.length === 1) win(alive[0].i, 'es el último ejército en pie');
+  else if (live.length === 1) win(live[0].i, 'es el último jugador que queda (los demás abandonaron)');
 }
 function noteClaim() { // al terminar su turno, avisa si cumple
   if (G.winner !== null || G.inSim) return;
@@ -2111,11 +2113,12 @@ function botFireMis(lvl) {
 function standings() {
   const n = G.P.length, out = [];
   if (G.winner !== null && G.winner >= 0) out.push(G.winner);
-  const alive = G.P.filter(p => p.alive && p.i !== G.winner).map(p => p.i)
+  const alive = G.P.filter(p => p.alive && !p.quit && p.i !== G.winner).map(p => p.i)
     .sort((a, b) => (cnt(b) - cnt(a)) || (G.arm.reduce((s, x, c) => s + (G.own[c] === b ? x : 0), 0) - G.arm.reduce((s, x, c) => s + (G.own[c] === a ? x : 0), 0)));
   out.push(...alive);
-  const el = (G.elim || []).slice().reverse().filter(i => !out.includes(i));
+  const el = (G.elim || []).slice().reverse().filter(i => !out.includes(i) && !G.P[i].quit);
   out.push(...el);
+  out.push(...G.P.filter(p => p.quit && !out.includes(p.i)).sort((a, b) => (a.quitT || 0) - (b.quitT || 0)).reverse().map(p => p.i)); // los que abandonaron, últimos
   for (let i = 0; i < n; i++) if (!out.includes(i)) out.push(i);
   return out;
 }
@@ -2790,7 +2793,7 @@ function roundView() {
   const chip = (i, k) => { const q = G.P[i], c = COLS[q.col];
     const st = !q.alive ? 'dead' : i === G.cur ? 'now' : (G.rmode && k < ci) ? 'done' : i === nxt ? 'next' : '';
     const lab = st === 'now' ? (inc ? 'incorpora' : 'ataca') : st === 'done' ? 'listo' : st === 'next' ? 'sigue' : st === 'dead' ? 'eliminado' : '';
-    return `<div class="rvc ${st}">${pdot(q)}<span class="rn">${esc(q.name)}</span>${lab ? `<span class="rs">${lab}</span>` : ''}${G.rmode && k === 0 ? '<span class="r1">1°</span>' : ''}</div>`; };
+    return `<div class="rvc ${st}">${pdot(q)}<span class="rn">${esc(q.name)}</span>${q.quit ? '<span class="rs" title="Abandonó: perdió la partida y juega un bot">abandonó 🤖</span>' : ''}${lab ? `<span class="rs">${lab}</span>` : ''}${G.rmode && k === 0 ? '<span class="r1">1°</span>' : ''}</div>`; };
   const chips = order.map((i, k) => chip(i, k)).join('<span class="rva">→</span>');
   let foot = '';
   if (G.rmode) {
@@ -3312,7 +3315,7 @@ const ACTS = {
     sfxStopMusic();
     if (NET.on) {
       if (!G || G.phase === 'over') { ACTS.abandon(); return; }
-      openModal('<h2>¿Abandonar la partida?</h2><p>Si abandonás, <b>un bot juega en tu lugar</b> hasta el final y la partida sigue para los demás. No vas a poder retomar tu lugar.</p><p class="note">Si solo querés salir un rato, elegí «Salir de la sala»: tu lugar te espera y tenés 24 h por turno.</p><div class="actions"><button class="btn alt" data-act="closemodal">Seguir jugando</button><button class="btn alt" data-act="abandon">Salir de la sala</button><button class="btn red" data-act="surrender">Abandonar</button></div>'); return;
+      openModal('<h2>¿Abandonar la partida?</h2><p>Si abandonás, <b>perdés la partida</b>: quedás último en la tabla y ya no podés ganar. Un bot mueve tus ejércitos hasta el final para que la partida siga para los demás.</p><p class="note">Si solo querés salir un rato, elegí «Salir de la sala»: tu lugar te espera y tenés 24 h por turno.</p><div class="actions"><button class="btn alt" data-act="closemodal">Seguir jugando</button><button class="btn alt" data-act="abandon">Salir de la sala</button><button class="btn red" data-act="surrender">Abandonar</button></div>'); return;
     }
     if (G && G.phase !== 'over' && G.story) { openModal('<h2>¿Volver a la campaña?</h2><p>Se abandona este capítulo (cuenta como un intento). Podés reintentarlo cuando quieras.</p><div class="actions"><button class="btn alt" data-act="closemodal">Seguir jugando</button><button class="btn red" data-act="abandon">Volver a la campaña</button></div>'); return; }
     if (G && G.phase !== 'over') { openModal('<h2>¿Abandonar la partida?</h2><p>Se pierde el progreso de esta partida y no se puede recuperar.</p><div class="actions"><button class="btn alt" data-act="closemodal">Seguir jugando</button><button class="btn red" data-act="abandon">Abandonar</button></div>'); return; }
@@ -3320,7 +3323,7 @@ const ACTS = {
   },
   surrender() {
     const i = mySeat(); closeModal();
-    if (G && i >= 0 && G.phase !== 'over') { G.P[i].bot = true; G.P[i].lvl = 4; G.P[i].dlvl = 4; G.P[i].afk = false; lg(G.P[i].name + ' abandonó la partida: ahora juega un bot en su lugar.'); netPush(true); }
+    if (G && i >= 0 && G.phase !== 'over') { G.P[i].bot = true; G.P[i].quit = true; G.P[i].quitT = Date.now(); G.P[i].lvl = 4; G.P[i].dlvl = 4; G.P[i].afk = false; lg(G.P[i].name + ' abandonó y pierde la partida. Un bot mueve sus ejércitos hasta el final, pero ya no puede ganar.'); checkWin(); if (G.winner !== null) G.phase = 'over'; netPush(true); sfx('lose'); if (typeof progQuit === 'function') try { progQuit(); } catch (e) { } }
     setTimeout(() => ACTS.abandon(), 400);
   },
   abandon() { clearTimeout(UI.bt); closeModal(); closeDock(); if (NET.on) { const lid = G && G.liga && G.liga.id; leaveRoom(); if (lid) openLiga(lid); else renderOnline(); return; } clearSave(); if (G && G.story) { G = null; renderStory(); return; } toSetup(); },
@@ -4447,6 +4450,7 @@ function progGameEnd() {
   progAdd(xp, why + (won ? ' · ¡ganaste!' : ''));
   progSave(true);
 }
+function progQuit() { if (!progOn() || !G || G.inSim || progMyIdx() < 0) return; const key = G.gid || ''; if (key && PROG.d.lastG === key) return; PROG.d.lastG = key; stInc('games'); if (G.online) stInc('online'); progSave(true); }
 // durante la partida: récords que no quedan en el resumen final
 function progTick() {
   if (!progOn() || !G || G.phase !== 'play') return;
