@@ -2716,7 +2716,7 @@ function renderPLeg() {
   const el = $('#pleg'); if (!el || !G) return;
   el.innerHTML = G.P.map(q => { const c = COLS[q.col], now = q.i === G.cur && G.phase !== 'over';
     const tok = q.sk && q.sk.f && q.sk.f !== 'clasica' && typeof fichaSVG === 'function' ? fichaSVG(q.sk.f, c.h) : `<circle class="tk" r="16" fill="${c.h}"/>`;
-    return `<span class="plg ${now ? 'now' : ''} ${q.alive ? '' : 'dead'}" style="--pc:${c.h}" ${NET.on && q.pid && !q.bot ? `data-pid="${esc(q.pid)}"` : ''} title="${esc(q.name)} · ${esc(c.n)} · ${cnt(q.i)} países"><svg viewBox="-27 -27 54 54" width="32" height="32" aria-hidden="true"><g class="cn">${tok}<text class="num" y="7" text-anchor="middle" font-size="20" font-weight="700" fill="${c.tx}">${cnt(q.i)}</text></g></svg><span><b>${esc(q.name)}</b><small>${esc(c.n)}</small></span>${NET.on && q.pid && !q.bot ? '<i class="onld" title="en línea"></i>' : ''}</span>`; }).join('');
+    return `<span class="plg ${now ? 'now' : ''} ${q.alive ? '' : 'dead'}" style="--pc:${c.h}" ${NET.on && q.pid && !q.bot ? `data-pid="${esc(q.pid)}"` : ''} title="${esc(q.name)} · ${esc(c.n)} · ${cnt(q.i)} países"><svg viewBox="-27 -27 54 54" width="32" height="32" aria-hidden="true"><g class="cn">${tok}<text class="num" y="1" text-anchor="middle" style="font-size:18px" font-weight="700" fill="${c.tx}">${cnt(q.i)}</text></g></svg><span><b>${esc(q.name)}</b><small>${esc(c.n)}</small></span>${NET.on && q.pid && !q.bot ? '<i class="onld" title="en línea"></i>' : ''}</span>`; }).join('');
   if (typeof presPaint === 'function') presPaint();
 }
 
