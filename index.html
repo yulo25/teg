@@ -2313,6 +2313,8 @@ function showSitFx() {
 const SND = { on: (() => { try { return localStorage.getItem('teg-sound') !== '0'; } catch (e) { return true; } })(), ctx: null };
 function sndCtx() { if (!SND.ctx) { try { SND.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (SND.ctx && SND.ctx.state === 'suspended') SND.ctx.resume().catch(() => { }); return SND.ctx; }
 const SBUF = {};
+// volumen de cada sonido (los efectos del juego más bajos; pitada, victoria y derrota quedan igual)
+const SFXVOL = { atk: 0.3, reg: 0.3, inc: 0.3, conq: 0.3, card: 0.3 };
 function sndLoad() {
   const ac = sndCtx(); if (!ac || SND.loading) return; SND.loading = true;
   for (const k in SFXD) fetch(SFXD[k]).then(r => r.arrayBuffer()).then(ab => new Promise((ok, ko) => ac.decodeAudioData(ab, ok, ko))).then(buf => { SBUF[k] = buf; }).catch(() => { });
@@ -2321,7 +2323,7 @@ document.addEventListener('pointerdown', () => { if (SND.on) sndLoad(); }, { cap
 function sfx(k, vol) {
   if (!SND.on || document.hidden) return null; const ac = sndCtx(); if (!ac) return null; if (!SND.loading) sndLoad();
   const buf = SBUF[k]; if (!buf || ac.state !== 'running') return null;
-  const src = ac.createBufferSource(), g = ac.createGain(); g.gain.value = vol || 1; src.buffer = buf; src.connect(g); g.connect(ac.destination); src.start();
+  const src = ac.createBufferSource(), g = ac.createGain(); g.gain.value = (vol || 1) * (SFXVOL[k] ?? 1); src.buffer = buf; src.connect(g); g.connect(ac.destination); src.start();
   return { stop() { try { g.gain.setTargetAtTime(0, ac.currentTime, 0.15); src.stop(ac.currentTime + 0.6); } catch (e) { } } };
 }
 function sfxStopMusic() { if (SND.music) { SND.music.stop(); SND.music = null; } }
@@ -2978,6 +2980,7 @@ function render() {
   const phShown = phaseFx();
   if (G.rev && G.rev.sit && G.sit && UI.sitSeen !== G.sitNo) { UI.sitSeen = G.sitNo; if (G.phase === 'play') { if (phShown) { UI.sitUntil = Date.now() + 1400 + 2300; setTimeout(() => { if (G && G.phase === 'play') { showSitFx(); } }, 1400); } else { showSitFx(); } } }
   $('#side').innerHTML = sideHTML(); if (typeof presPaint === 'function') presPaint();
+  { const hb = $('#hNew'); if (hb) hb.textContent = G.phase === 'over' ? (NET.on ? 'Salir de la sala' : G.story ? 'Volver a la campaña' : 'Nueva partida') : G.story ? 'Abandonar capítulo' : 'Abandonar'; }
   renderPass(); save(); storyCheck(); if (NET.on && G && G.liga && G.phase === 'over' && typeof ligaReport === 'function') ligaReport().catch(() => { });
   if (G.phase === 'over' && !UI.wonShown) { UI.wonShown = true; showWinner(); }
 }
@@ -3307,10 +3310,18 @@ const ACTS = {
   help() { openHelp(); },
   newgame() {
     sfxStopMusic();
-    if (NET.on) { ACTS.abandon(); return; }
+    if (NET.on) {
+      if (!G || G.phase === 'over') { ACTS.abandon(); return; }
+      openModal('<h2>¿Abandonar la partida?</h2><p>Si abandonás, <b>un bot juega en tu lugar</b> hasta el final y la partida sigue para los demás. No vas a poder retomar tu lugar.</p><p class="note">Si solo querés salir un rato, elegí «Salir de la sala»: tu lugar te espera y tenés 24 h por turno.</p><div class="actions"><button class="btn alt" data-act="closemodal">Seguir jugando</button><button class="btn alt" data-act="abandon">Salir de la sala</button><button class="btn red" data-act="surrender">Abandonar</button></div>'); return;
+    }
     if (G && G.phase !== 'over' && G.story) { openModal('<h2>¿Volver a la campaña?</h2><p>Se abandona este capítulo (cuenta como un intento). Podés reintentarlo cuando quieras.</p><div class="actions"><button class="btn alt" data-act="closemodal">Seguir jugando</button><button class="btn red" data-act="abandon">Volver a la campaña</button></div>'); return; }
-    if (G && G.phase !== 'over') { openModal('<h2>¿Abandonar la partida?</h2><p>Se pierde el progreso de esta partida.</p><div class="actions"><button class="btn alt" data-act="closemodal">Seguir jugando</button><button class="btn red" data-act="abandon">Abandonar</button></div>'); return; }
+    if (G && G.phase !== 'over') { openModal('<h2>¿Abandonar la partida?</h2><p>Se pierde el progreso de esta partida y no se puede recuperar.</p><div class="actions"><button class="btn alt" data-act="closemodal">Seguir jugando</button><button class="btn red" data-act="abandon">Abandonar</button></div>'); return; }
     ACTS.abandon();
+  },
+  surrender() {
+    const i = mySeat(); closeModal();
+    if (G && i >= 0 && G.phase !== 'over') { G.P[i].bot = true; G.P[i].lvl = 4; G.P[i].dlvl = 4; G.P[i].afk = false; lg(G.P[i].name + ' abandonó la partida: ahora juega un bot en su lugar.'); netPush(true); }
+    setTimeout(() => ACTS.abandon(), 400);
   },
   abandon() { clearTimeout(UI.bt); closeModal(); closeDock(); if (NET.on) { const lid = G && G.liga && G.liga.id; leaveRoom(); if (lid) openLiga(lid); else renderOnline(); return; } clearSave(); if (G && G.story) { G = null; renderStory(); return; } toSetup(); },
   'su-n'(d) { const n = +d.n; UI.su = { n, rows: suDefault(n), defensive: UI.su ? UI.su.defensive : true, noDes: UI.su ? UI.su.noDes : false, rounds: UI.su ? UI.su.rounds !== false : true, rev: UI.su ? UI.su.rev || {} : {}, mode: UI.su ? UI.su.mode || '' : '' }; renderSetup(); },
