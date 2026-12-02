@@ -3868,8 +3868,7 @@ async function openRoom(code) {
   if (!s.val().state) renderLobby();
 }
 function leaveRoom() {
-  presDrop('room');
-  if (NET.unsub) NET.unsub(); NET.unsub = null; NET.on = false; NET.room = null; G = null; document.title = 'TEG Virtual';
+  if (NET.unsub) NET.unsub(); NET.unsub = null; NET.on = false; NET.room = null; presDrop('room'); G = null; document.title = 'TEG Virtual';
   try { history.replaceState(null, '', location.pathname); } catch (e) { }
 }
 function renderLobby() {
