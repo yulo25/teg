@@ -3931,7 +3931,7 @@ async function openRoom(code) {
 }
 function leaveRoom() {
   if (typeof chatReset === 'function') chatReset();
-  if (NET.unsub) NET.unsub(); NET.unsub = null; NET.on = false; NET.room = null; presDrop('room'); G = null; document.title = 'TEG Virtual';
+  if (NET.unsub) NET.unsub(); NET.unsub = null; NET.on = false; NET.room = null; presDrop('room'); if (typeof vcRender === 'function') vcRender(); G = null; document.title = 'TEG Virtual';
   try { history.replaceState(history.state, '', location.pathname); } catch (e) { }
 }
 function renderLobby() {
@@ -4577,6 +4577,7 @@ function renderMenu() {
       ${btn('stopen', '📜', 'Campaña', st ? 'Seguir la Campaña de los Ocho' : 'La Campaña de los Ocho: 8 capítulos')}
       ${btn('olpanel', '🌐', 'En línea', 'Salas con amigos, cada uno desde su celular')}
       ${btn('lgpanel', '🏆', 'Ligas', 'Torneo de 3 fechas con tu grupo')}
+      ${btn('mvc', '📹', 'Videollamada', 'Charlar con cámara con tu grupo, sin partida')}
       ${btn('mach', '🎖️', 'Logros', progOn() ? Object.keys(PROG.d.ach).length + ' de ' + ACH.length + ' logros' : 'Niveles, puntos y logros')}
       ${btn('mskin', '🎨', 'Personalizar', 'Fichas, colores, dados, marcos y escudo')}
       ${btn('mcfg', '⚙️', 'Configuración', 'Sonido, velocidad, carteles y cuenta')}
@@ -4707,7 +4708,7 @@ function syncLigaSkins() {
 .sktile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 6px;border-radius:10px;border:2px solid #c9b78a;background:#f6ecd0;font:inherit;cursor:pointer;color:#1d1a14;min-height:96px;justify-content:center}
 .sktile b{font-size:12.5px;text-align:center;line-height:1.15}.sktile small{font-size:10.5px;color:#7a2a1c;text-align:center}
 .sktile.on{border-color:#c8372d;background:#fff;box-shadow:0 0 0 3px rgba(200,55,45,.25)}.sktile.lock{opacity:.5;cursor:default;filter:grayscale(.7)}
-.skgrid.sk-t .sktile{min-height:60px}.mgrid .mbtn:last-child{grid-column:1/-1}
+.skgrid.sk-t .sktile{min-height:60px}
 .cprev{width:34px;height:34px;border-radius:50%;border:2.5px solid #1d1a14;display:grid;place-items:center;font-weight:700}.cprev.any{background:conic-gradient(#c8372d,#e6bb2c,#3b9a55,#2f6fb8,#b8338f,#c8372d)}
 .die.mini{width:38px;height:38px;padding:5px;border-radius:8px}
 .mprev .hav{width:40px;height:40px}.xprev{font-size:28px;display:inline-block}.xprev.pop{animation:xpop .6s}@keyframes xpop{50%{transform:scale(1.6) rotate(12deg)}}
@@ -4757,13 +4758,13 @@ function syncLigaSkins() {
 
 /* ===================== Chat de la sala: texto, mensajes de voz y voz en vivo ===================== */
 const CHAT = { open: false, to: '', seen: 0, msgs: [], last: 0, rec: null, recT: 0, recTimer: 0, toastT: 0 };
-const VOICE = { on: false, mic: false, sid: '', stream: null, peers: {}, list: {}, unsubRtc: null, ac: null, meters: {}, meterT: 0 };
+const VOICE = { cam: false, vstream: null, on: false, mic: false, sid: '', stream: null, peers: {}, list: {}, unsubRtc: null, ac: null, meters: {}, meterT: 0 };
 const ICE = [
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
   { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
 ];
 
-function chatSeats() { return ((NET.meta && NET.meta.seats) || []).filter(s => s && s.pid && !s.bot); }
+function chatSeats() { if (NET.meta && NET.meta.vc) return Object.entries(NET.meta.members || {}).map(([pid, m]) => ({ pid, name: m.name, col: m.col || 0 })); return ((NET.meta && NET.meta.seats) || []).filter(s => s && s.pid && !s.bot); }
 function chatWho(pid) { const s = chatSeats().find(x => x.pid === pid); return s ? { name: s.name, col: COLS[s.col] || COLS[0] } : { name: 'Alguien', col: COLS[0] }; }
 function chatMine(m) { const me = myPid(); return !m.to || m.to === me || m.pid === me; }
 
@@ -4776,6 +4777,7 @@ function chatUI() {
     w.innerHTML = `<div class="chbar">
         <button class="chb" data-act="chvoice" id="chVoice" aria-label="Entrar a la voz" title="Voz en vivo">🎧</button>
         <button class="chb" data-act="chmic" id="chMic" aria-label="Micrófono" title="Micrófono" hidden>🎙️</button>
+        <button class="chb" data-act="chcam" id="chCam" aria-label="Cámara" title="Prender la cámara">📷</button>
         <button class="chb main" data-act="chopen" aria-label="Abrir chat" title="Chat">💬<b id="chBadge" hidden>0</b></button></div>
       <div class="chpanel" id="chPanel" hidden role="dialog" aria-label="Chat de la sala">
         <div class="chhead"><b>Chat de la sala</b><select id="chTo" aria-label="Para quién"></select><button class="chx" data-act="chopen" aria-label="Cerrar chat">✕</button></div>
@@ -4806,6 +4808,7 @@ function chatUI() {
   vb.dataset.n = n ? String(n) : '';
   if (VOICE.on) { const st = Object.entries(VOICE.peers).map(([p, x]) => chatWho(p).name + ': ' + ({ connected: 'conectado', connecting: 'conectando…', new: 'conectando…', failed: 'sin conexión', disconnected: 'se cortó' }[x.state || 'new'] || x.state)); vb.title = 'Salir de la voz' + (st.length ? ' · ' + st.join(' · ') : ' · todavía no entró nadie más'); } mb.hidden = !VOICE.on; mb.classList.toggle('on', VOICE.mic); mb.textContent = VOICE.mic ? '🎙️' : '🔇';
   mb.title = VOICE.mic ? 'Silenciar micrófono' : 'Activar micrófono'; mb.setAttribute('aria-label', mb.title);
+  const cb = w.querySelector('#chCam'); cb.classList.toggle('on', VOICE.cam); cb.title = VOICE.cam ? 'Apagar la cámara' : 'Prender la cámara'; cb.setAttribute('aria-label', cb.title);
 }
 function chatRenderList() {
   const el = document.getElementById('chList'); if (!el) return;
@@ -4912,9 +4915,10 @@ function voiceLeave() {
   for (const p of Object.keys(VOICE.peers)) peerClose(p);
   if (VOICE.unsubRtc) VOICE.unsubRtc(); VOICE.unsubRtc = null;
   if (VOICE.stream) VOICE.stream.getTracks().forEach(t => t.stop()); VOICE.stream = null;
+  if (VOICE.vstream) VOICE.vstream.getTracks().forEach(t => t.stop()); VOICE.vstream = null; VOICE.cam = false;
   if (NET.db && NET.room) { NET.fb.remove(vref('voice/' + me)).catch(() => { }); NET.fb.remove(vref('rtc/' + me)).catch(() => { }); }
   VOICE.on = false; VOICE.mic = false; VOICE.meters = {}; clearInterval(VOICE.meterT);
-  document.querySelectorAll('.talk').forEach(e => e.classList.remove('talk')); chatUI();
+  document.querySelectorAll('.talk').forEach(e => e.classList.remove('talk')); chatUI(); vcRender();
 }
 function voiceMic() {
   if (!VOICE.on) return;
@@ -4924,27 +4928,31 @@ function voiceMic() {
 }
 function voiceSync(list) {
   VOICE.list = list; const me = myPid();
-  if (!VOICE.on) { chatUI(); return; }
+  if (!VOICE.on) { chatUI(); vcRender(); return; }
   for (const p of Object.keys(VOICE.peers)) if (!list[p] || list[p].sid !== VOICE.peers[p].rsid) peerClose(p);
   for (const [p, v] of Object.entries(list)) {
     if (p === me || VOICE.peers[p]) continue;
     peerMake(p, v.sid);
     if (me < p) peerOffer(p);
   }
+  vcRender();
 }
 function peerMake(p, rsid) {
   const pc = new RTCPeerConnection({ iceServers: ICE }), peer = { pc, rsid, seen: {}, done: false, audio: null };
   VOICE.peers[p] = peer;
-  if (VOICE.stream) VOICE.stream.getTracks().forEach(t => pc.addTrack(t, VOICE.stream));
-  else pc.addTransceiver('audio', { direction: 'recvonly' });
+  if (myPid() < p) { // el que ofrece arma los dos canales: audio y video
+    peer.aS = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender; peer.vS = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
+    peerTracks(peer);
+  }
   pc.onicecandidate = e => { if (e.candidate) NET.fb.set(vref(`rtc/${p}/${myPid()}/c/${chatKey()}`), { c: JSON.stringify(e.candidate), fs: VOICE.sid, ts: rsid }).catch(() => { }); };
   pc.ontrack = e => {
-    const st = e.streams[0] || new MediaStream([e.track]);
+    if (e.track.kind === 'video') { peer.vstream = new MediaStream([e.track]); e.track.onunmute = () => vcRender(); vcRender(); return; }
+    const st = new MediaStream([e.track]);
     if (!peer.audio) { peer.audio = document.createElement('audio'); peer.audio.autoplay = true; peer.audio.setAttribute('playsinline', ''); peer.audio.style.display = 'none'; document.body.appendChild(peer.audio); }
     peer.audio.srcObject = st; peer.audio.play().catch(() => { VOICE.needTap = true; voiceNote('🔈 Tocá la pantalla para escuchar la voz'); }); meterAdd(p, st);
   };
   pc.onconnectionstatechange = () => {
-    peer.state = pc.connectionState; chatUI();
+    peer.state = pc.connectionState; chatUI(); if (pc.connectionState === 'connected') vcBitrate(peer);
     if (pc.connectionState === 'connected' && !peer.ok) { peer.ok = true; voiceNote('🎧 Voz conectada con ' + chatWho(p).name); }
     if (pc.connectionState === 'failed') { voiceNote('⚠️ No se pudo conectar la voz con ' + chatWho(p).name + '. Puede ser la red: probá con wifi.'); }
   };
@@ -4964,6 +4972,8 @@ async function rtcInbox(box) {
     try {
       if (ok(b.o) && !peer.seen.o) {
         peer.seen.o = 1; await peer.pc.setRemoteDescription(JSON.parse(b.o.sdp));
+        for (const t of peer.pc.getTransceivers()) { const k = t.receiver.track && t.receiver.track.kind; t.direction = 'sendrecv'; if (k === 'audio') peer.aS = t.sender; else if (k === 'video') peer.vS = t.sender; }
+        await peerTracks(peer);
         const ans = await peer.pc.createAnswer(); await peer.pc.setLocalDescription(ans);
         NET.fb.set(vref(`rtc/${from}/${myPid()}/a`), { sdp: JSON.stringify(peer.pc.localDescription), fs: VOICE.sid, ts: peer.rsid }).catch(() => { });
       }
@@ -4974,10 +4984,19 @@ async function rtcInbox(box) {
     } catch (e) { console.warn('voz', e); }
   }
 }
+async function peerTracks(peer) {
+  const a = VOICE.stream && VOICE.stream.getAudioTracks()[0], v = VOICE.vstream && VOICE.vstream.getVideoTracks()[0];
+  try { if (peer.aS) await peer.aS.replaceTrack(a || null); if (peer.vS) await peer.vS.replaceTrack(v || null); } catch (e) { console.warn('pistas', e); }
+  vcBitrate(peer);
+}
+function vcBitrate(peer) {
+  if (!peer.vS || !peer.vS.getParameters) return;
+  try { const pr = peer.vS.getParameters(); if (!pr.encodings || !pr.encodings.length) pr.encodings = [{}]; pr.encodings[0].maxBitrate = 140000; pr.encodings[0].maxFramerate = 15; peer.vS.setParameters(pr).catch(() => { }); } catch (e) { }
+}
 function peerClose(p) {
   const peer = VOICE.peers[p]; if (!peer) return;
   try { peer.pc.close(); } catch (e) { } if (peer.audio) { peer.audio.srcObject = null; peer.audio.remove(); }
-  delete VOICE.peers[p]; delete VOICE.meters[p];
+  delete VOICE.peers[p]; delete VOICE.meters[p]; vcRender();
   if (NET.db && NET.room) NET.fb.remove(vref(`rtc/${p}/${myPid()}`)).catch(() => { });
 }
 // quién está hablando: se ilumina su nombre
@@ -5000,6 +5019,91 @@ function meterLoop() {
 function voiceNote(t) { chatToast({ pid: '', txt: t, sys: 1 }); }
 document.addEventListener('pointerdown', () => { if (!VOICE.needTap) return; VOICE.needTap = false; for (const pr of Object.values(VOICE.peers)) if (pr.audio) pr.audio.play().catch(() => { }); if (VOICE.ac) VOICE.ac.resume(); }, true);
 
+/* ---------- Cámara y burbujas de video ---------- */
+async function camToggle() {
+  if (VOICE.cam) {
+    if (VOICE.vstream) VOICE.vstream.getTracks().forEach(t => t.stop()); VOICE.vstream = null; VOICE.cam = false;
+    for (const pr of Object.values(VOICE.peers)) if (pr.vS) pr.vS.replaceTrack(null).catch(() => { });
+  } else {
+    if (!VOICE.on) { await voiceJoin(); if (!VOICE.on) return; }
+    try { VOICE.vstream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { max: 15 }, facingMode: 'user' } }); }
+    catch (e) { alertBox('No pude usar la cámara. Revisá el permiso en la configuración del navegador.'); return; }
+    VOICE.cam = true;
+    for (const pr of Object.values(VOICE.peers)) await peerTracks(pr);
+  }
+  if (NET.room) NET.fb.update(vref('voice/' + myPid()), { cam: VOICE.cam }).catch(() => { });
+  chatUI(); vcRender();
+}
+function vcItems() {
+  const me = myPid(), it = [];
+  if (VOICE.cam && VOICE.vstream) it.push({ pid: me, st: VOICE.vstream, self: true });
+  for (const [p, pr] of Object.entries(VOICE.peers)) if (VOICE.list[p] && VOICE.list[p].cam && pr.vstream) it.push({ pid: p, st: pr.vstream });
+  return it;
+}
+function vcRender() {
+  const grid = document.getElementById('vcgrid');
+  let box = grid || document.getElementById('vcb');
+  if (!grid) {
+    if (!NET.room) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.id = 'vcb'; box.innerHTML = '<div class="vcgrip" title="Arrastrá para mover">⋮⋮</div>'; document.body.appendChild(box); vcDrag(box); }
+  } else { const fl = document.getElementById('vcb'); if (fl) fl.remove(); }
+  const items = vcItems(), keep = new Set(items.map(x => x.pid));
+  box.querySelectorAll('.vbub').forEach(el => { if (!keep.has(el.dataset.pid)) el.remove(); });
+  for (const x of items) {
+    let el = box.querySelector(`.vbub[data-pid="${CSS.escape(x.pid)}"]`);
+    const w = chatWho(x.pid);
+    if (!el) { el = document.createElement('div'); el.className = 'vbub' + (x.self ? ' self' : ''); el.dataset.pid = x.pid; el.innerHTML = '<video autoplay playsinline muted></video><span></span>'; el.addEventListener('click', () => el.classList.toggle('big')); box.appendChild(el); }
+    el.style.setProperty('--pc', w.col.h); el.querySelector('span').textContent = x.self ? 'Vos' : w.name;
+    const v = el.querySelector('video'); if (v.srcObject !== x.st) { v.srcObject = x.st; v.play().catch(() => { }); }
+  }
+  if (!grid) box.hidden = !items.length;
+  else { const e = document.getElementById('vcempty'); if (e) e.hidden = !!items.length; }
+}
+function vcDrag(box) {
+  const g = box.querySelector('.vcgrip'); let sx, sy, ox, oy;
+  g.addEventListener('pointerdown', e => { e.preventDefault(); g.setPointerCapture(e.pointerId); const r = box.getBoundingClientRect(); sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top; });
+  g.addEventListener('pointermove', e => { if (sx === undefined) return; box.style.left = Math.max(0, Math.min(innerWidth - 60, ox + e.clientX - sx)) + 'px'; box.style.top = Math.max(0, Math.min(innerHeight - 60, oy + e.clientY - sy)) + 'px'; });
+  g.addEventListener('pointerup', () => { sx = undefined; });
+}
+
+/* ---------- Videollamada sin partida ---------- */
+function vcName() { try { return localStorage.getItem('teg-vcname') || (NET.user && NET.user.displayName ? NET.user.displayName.split(' ')[0] : ''); } catch (e) { return ''; } }
+async function vcCreate() {
+  if (!(await fbInit())) { alertBox('La videollamada no está disponible en este momento.'); return; }
+  const code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+  await NET.fb.set(rref(code), { meta: { vc: true, host: myPid(), members: {}, created: Date.now() } });
+  await vcOpen(code);
+}
+async function vcOpen(code) {
+  if (!(await fbInit())) { alertBox('La videollamada no está disponible en este momento.'); return; }
+  code = String(code || '').toUpperCase().trim();
+  const s = await NET.fb.get(rref(code)); if (!s.exists() || !(s.val().meta || {}).vc) { alertBox('No encontré esa videollamada.'); renderMenu(); return; }
+  if (NET.room && NET.room !== code) leaveRoom();
+  if (NET.unsub) NET.unsub();
+  NET.room = code; NET.on = false; NET.meta = s.val().meta; G = null;
+  try { history.replaceState(history.state, '', '#vc=' + code); } catch (e) { }
+  NET.unsub = NET.fb.onValue(rref(code), snap => { const R = snap.val(); if (!R) return; NET.meta = R.meta || NET.meta; NET.rpres = R.pres || {}; chatSync(R); if (UI.scr === 'vc') vcMembers(); presPaint(); if (!PRES.on.room) presSync(); });
+  renderVC();
+}
+function renderVC() {
+  UI.scr = 'vc'; const code = NET.room, me = myPid(), inside = !!((NET.meta && NET.meta.members) || {})[me];
+  const link = location.origin + location.pathname + '#vc=' + code;
+  $('#setup').innerHTML = `<div class="sheet vcsheet">
+    <div class="backbar"><button class="btn sm alt" data-act="navback">← Volver</button><h2>Videollamada <span class="olcode">${esc(code)}</span></h2></div>
+    <p class="note">Pasales este link a tus amigos. Cada uno entra con su nombre y prende la cámara y el micrófono con los botones de abajo a la derecha.</p>
+    <div class="olshare"><input readonly value="${esc(link)}" id="vclink"><button class="btn" data-act="vccopy">Copiar</button><button class="btn red" data-act="vcshare">Compartir</button></div>
+    ${inside ? '' : `<div class="vcjoin"><label>Tu nombre <input id="vcname" maxlength="16" value="${esc(vcName())}" placeholder="Ej. Yulo"></label><button class="btn red" data-act="vcjoin">Entrar a la videollamada</button></div>`}
+    <h3>En la llamada</h3><div class="vcmem" id="vcmem"></div>
+    <div class="vcgrid" id="vcgrid"><p class="note" id="vcempty">Cuando alguien prenda la cámara, aparece acá. Tocá un video para agrandarlo.</p></div>
+  </div>`;
+  vcMembers(); vcRender(); chatUI();
+}
+function vcMembers() {
+  const el = document.getElementById('vcmem'); if (!el) return;
+  const mem = chatSeats(); el.innerHTML = mem.length ? mem.map(m => `<span class="vcm" data-pid="${esc(m.pid)}" style="--pc:${(COLS[m.col] || COLS[0]).h}"><i></i>${esc(m.name)}${VOICE.list[m.pid] ? (VOICE.list[m.pid].mic ? ' 🎙️' : ' 🔇') + (VOICE.list[m.pid].cam ? ' 📷' : '') : ''}${ONLB}</span>`).join('') : '<span class="note">Todavía no entró nadie.</span>';
+  presPaint();
+}
+
 /* ---------- Acciones ---------- */
 Object.assign(ACTS, {
   chopen() { CHAT.open = !CHAT.open; if (CHAT.open) { CHAT.seen = CHAT.last; chatSeenSave(); CHAT.justOpened = true; } chatUI(); chatRenderList(); if (CHAT.open && matchMedia('(hover:hover)').matches) setTimeout(() => { const i = document.getElementById('chTxt'); if (i) i.focus(); }, 50); },
@@ -5007,6 +5111,20 @@ Object.assign(ACTS, {
   chmic() { voiceMic(); },
   chplay(d) { chatPlay(d.k); },
   chreccancel() { recStop(false); },
+  chcam() { camToggle(); },
+  mvc() { vcCreate().catch(e => alertBox('No se pudo crear la videollamada: ' + esc(e.message || e))); },
+  async vcjoin() {
+    const nm = (document.getElementById('vcname').value || '').trim().slice(0, 16); if (!nm) { alertBox('Poné tu nombre para entrar.'); return; }
+    try { localStorage.setItem('teg-vcname', nm); } catch (e) { }
+    const used = chatSeats().map(m => m.col), xc = typeof myExtraCol === 'function' ? myExtraCol() : -1;
+    const col = xc >= 0 && !used.includes(xc) ? xc : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].find(c => !used.includes(c)) ?? 0;
+    const mm = { name: nm, col, t: Date.now() };
+    await NET.fb.set(rref(NET.room, 'meta/members/' + myPid()), mm);
+    NET.meta.members = Object.assign({}, NET.meta.members || {}, { [myPid()]: mm });
+    renderVC();
+  },
+  vccopy() { const i = document.getElementById('vclink'); i.select(); try { navigator.clipboard.writeText(i.value); } catch (e) { document.execCommand('copy'); } },
+  vcshare() { const u = document.getElementById('vclink').value; if (navigator.share) navigator.share({ title: 'Videollamada TEG', text: 'Sumate a la videollamada del TEG', url: u }).catch(() => { }); else ACTS.vccopy(); },
 });
 
 /* ---------- Estilos ---------- */
@@ -5042,6 +5160,20 @@ Object.assign(ACTS, {
 .cht b{color:var(--pc);filter:brightness(1.35)}.cht.priv{background:rgba(60,35,95,.95)}.cht.out{opacity:0;transform:translateX(30px)}
 @keyframes chtin{from{opacity:0;transform:translateX(30px)}}
 .talk .hav,.pl.talk,.plg.talk,.olseat.talk{box-shadow:0 0 0 3px #2fbf54,0 0 12px #2fbf54!important}
+#vcb{position:fixed;left:8px;top:120px;z-index:70;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+#vcb[hidden]{display:none}
+.vcgrip{cursor:grab;touch-action:none;background:rgba(20,17,12,.85);color:#e6b52c;border-radius:8px;padding:0 8px;font-size:14px;letter-spacing:-2px;user-select:none}
+.vbub{position:relative;width:84px;height:84px;border-radius:50%;overflow:hidden;border:3px solid var(--pc);box-shadow:0 6px 18px rgba(0,0,0,.5);background:#111;cursor:pointer;transition:width .2s,height .2s,border-radius .2s}
+.vbub video{width:100%;height:100%;object-fit:cover;display:block}.vbub.self video{transform:scaleX(-1)}
+.vbub span{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:10px;font-weight:700;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.75));padding:6px 2px 3px}
+.vbub.big{width:min(240px,60vw);height:min(180px,45vw);border-radius:12px}
+.vbub.talk{box-shadow:0 0 0 3px #2fbf54,0 0 14px #2fbf54!important}
+.vcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.vcgrid .vbub{width:100%;height:auto;aspect-ratio:4/3;border-radius:12px}.vcgrid .vbub.big{grid-column:1/-1;width:100%;height:auto}.vcgrid .vbub span{font-size:13px}
+.vcjoin{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:12px 0}.vcjoin input{padding:8px 10px;border-radius:8px;border:2px solid #6b5a36;font:inherit;display:block}
+.vcmem{display:flex;flex-wrap:wrap;gap:6px}.vcm{display:inline-flex;align-items:center;gap:5px;background:#e9dcb5;border-radius:999px;padding:3px 10px;border:1.5px solid var(--pc)}.vcm i{width:10px;height:10px;border-radius:50%;background:var(--pc)}
+.chb#chCam.on{background:#2f6fb8;border-color:#9cc8ff}
+@media (max-width:600px){.vbub{width:64px;height:64px}#vcb{top:110px}}
 @media (max-width:700px){body:has(#dock:not([hidden])) #chatw{bottom:auto;top:70px}body:has(#dock:not([hidden])) .chbar{order:0}}
 @media (max-width:600px){.chb{width:46px;height:46px;font-size:20px}#chatw{right:8px;bottom:8px}.chpanel{height:min(420px,58vh)}}
 `;
@@ -5050,10 +5182,11 @@ Object.assign(ACTS, {
 
 /* ===================== Navegación: flecha de volver y botón «atrás» del celular ===================== */
 const NAV = { key: null, scr: 'menu', i: 0, silent: false };
-const NAV_PARENT = { setup: 'menu', story: 'menu', online: 'menu', ligas: 'menu', ach: 'menu', skin: 'menu', cfg: 'menu', game: 'menu', liga: 'ligas', room: 'online' };
+const NAV_PARENT = { vc: 'menu', setup: 'menu', story: 'menu', online: 'menu', ligas: 'menu', ach: 'menu', skin: 'menu', cfg: 'menu', game: 'menu', liga: 'ligas', room: 'online' };
 function navUrl(scr, d) {
   if (scr === 'liga' && d && d.id) return location.pathname + location.search + '#liga=' + d.id;
   if (scr === 'room' && d && d.code) return location.pathname + location.search + '#sala=' + d.code;
+  if (scr === 'vc' && d && d.code) return location.pathname + location.search + '#vc=' + d.code;
   return location.pathname + location.search;
 }
 function navMark(scr, d) {
@@ -5070,7 +5203,8 @@ function navMark(scr, d) {
 function navBtn() { const b = document.getElementById('hBack'); if (b) b.hidden = NAV.scr === 'menu'; }
 function navGo(scr, d) {
   closeModal(); clearTimeout(UI.bt); if (typeof sfxStopMusic === 'function') sfxStopMusic();
-  if (NET.on && !(scr === 'room' && d && d.code === NET.room)) leaveRoom();
+  if ((NET.on || NET.room) && !((scr === 'room' || scr === 'vc') && d && d.code === NET.room)) leaveRoom();
+  if (scr === 'vc') { if (d && d.code) { vcOpen(d.code); return; } scr = 'menu'; }
   if (scr !== 'liga' && NET.ligaUnsub) { NET.ligaUnsub(); NET.ligaUnsub = null; NET.ligaId = null; }
   if (scr === 'game') { const s = loadSave(); if (s && s.phase && s.phase !== 'over') { ACTS.resume(); return; } scr = 'menu'; }
   if (scr === 'room') { if (d && d.code) { if (!$('#game').hidden && NET.room === d.code) return; openRoom(d.code).catch(() => navGo('online')); return; } scr = 'online'; }
@@ -5103,7 +5237,7 @@ ACTS.mhome = ACTS.navback;
 for (const [fn, scr, dd] of [
   ['renderMenu', 'menu'], ['renderSetup', 'setup'], ['renderStory', 'story'], ['renderOnline', 'online'], ['renderLigas', 'ligas'],
   ['renderLiga', 'liga', () => NET.ligaId ? { id: NET.ligaId } : null], ['renderLobby', 'room', () => NET.room ? { code: NET.room } : null],
-  ['renderAch', 'ach'], ['renderSkins', 'skin'], ['renderCfg', 'cfg'],
+  ['renderAch', 'ach'], ['renderSkins', 'skin'], ['renderCfg', 'cfg'], ['renderVC', 'vc', () => NET.room ? { code: NET.room } : null],
 ]) {
   const f = window[fn]; if (typeof f !== 'function') continue;
   window[fn] = function (...a) { const r = f.apply(this, a); try { navMark(scr, dd ? dd() : null); } catch (e) { } return r; };
@@ -5121,6 +5255,8 @@ function start(d) {
   if (typeof authInit === 'function') authInit().catch(() => { });
   const lm = (location.hash || '').match(/liga=([A-Z0-9]{6})/i);
   if (lm) { renderMenu(); openLiga(lm[1]).catch(e => renderMenu()); return; }
+  const vm = (location.hash || '').match(/vc=([A-Z0-9]{5})/i);
+  if (vm) { renderMenu(); setTimeout(() => vcOpen(vm[1]).catch(() => renderMenu()), 0); return; }
   const hm = (location.hash || '').match(/sala=([A-Z0-9]{5})/i);
   if (hm) { renderMenu(); openRoom(hm[1]).catch(e => renderOnline('No se pudo entrar a la sala: ' + esc(e.message || e))); return; }
   if (d && d.G && d.G.phase) { G = d.G; fixOld(); UI.ack = -1; UI.wonShown = G.phase === 'over'; toGame(); after(); }
