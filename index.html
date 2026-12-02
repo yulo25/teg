@@ -633,6 +633,21 @@ svg#map{touch-action:none;transform-origin:0 0;backface-visibility:hidden}
 }
 
 @media (prefers-reduced-motion:reduce){.d.pop{animation:none}.secret{transition:none}}
+
+/* colores de jugadores más claros */
+.pl{border-left:7px solid var(--pc,transparent);background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 26%,transparent),transparent 75%)}
+.pl.me{background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 45%,transparent),color-mix(in srgb,var(--pc) 8%,transparent))!important;outline:2px solid var(--pc)}
+.cchip{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;border-radius:4px;padding:1px 5px;margin-right:5px;border:1.5px solid var(--ink);vertical-align:1px}
+#banner.pcol{border-left:10px solid var(--pc);background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 30%,var(--paper)),var(--paper) 60%)}
+#banner .bcol{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;background:var(--pc);color:var(--pt);border:1.5px solid var(--ink);border-radius:999px;padding:2px 9px 2px 4px}
+#banner .bcol i{width:12px;height:12px;border-radius:50%;background:var(--pc);border:2px solid var(--pt)}
+#pleg{display:flex;gap:6px;overflow-x:auto;padding:5px 2px;scrollbar-width:none}#pleg::-webkit-scrollbar{display:none}
+.plg{display:inline-flex;align-items:center;gap:5px;flex:none;background:var(--paper);border:1.5px solid var(--line);border-bottom:4px solid var(--pc);border-radius:8px;padding:2px 9px 2px 3px;font-size:13px;line-height:1.1}
+.plg span{display:flex;flex-direction:column}.plg small{font-size:10px;text-transform:uppercase;letter-spacing:.08em;opacity:.75}
+.plg.now{border-color:var(--pc);box-shadow:0 0 0 2px var(--pc);background:color-mix(in srgb,var(--pc) 22%,var(--paper))}
+.plg.dead{opacity:.4;text-decoration:line-through}
+.plg .tk{stroke:#1d1a14;stroke-width:2.4}
+@media (max-width:600px){.plg{font-size:12px;padding:1px 7px 1px 2px}.plg svg{width:28px;height:28px}#banner .bcol{font-size:10px;padding:1px 7px 1px 3px}}
 </style>
 </head>
 <body>
@@ -649,6 +664,7 @@ svg#map{touch-action:none;transform-origin:0 0;backface-visibility:hidden}
   <main id="game" hidden>
     <div id="boardwrap">
       <div class="brow"><div id="banner"></div><div class="zoomui" role="group" aria-label="Zoom del mapa"><button type="button" data-zoom="out" aria-label="Alejar mapa">−</button><button type="button" data-zoom="in" aria-label="Acercar mapa">+</button><button type="button" data-zoom="fit" aria-label="Ver todo el mapa">⤢</button><button type="button" class="lim" data-zoom="lim" aria-pressed="false" title="Tocá un país para ver con quién limita">Límites</button></div></div>
+      <div id="pleg" aria-label="Colores de los jugadores"></div>
       <div id="mapbox"><svg id="map" viewBox="0 0 1440 800" role="img" aria-label="Mapa del TEG con 50 países"></svg><div id="duel" hidden role="dialog" aria-live="polite" aria-label="Resultado del combate"></div></div>
       <div class="legend" id="legend"></div>
     </div>
@@ -2681,8 +2697,18 @@ function hint() {
 }
 function renderBanner() {
   const [tag, txt] = hint();
-  $('#banner').innerHTML = `<span class="tag">${esc(tag)}</span><span>${esc(txt)}</span>`;
+  const bp = G && G.P[G.cur], bc = bp && G.phase !== 'over' ? COLS[bp.col] : null, bn = $('#banner');
+  bn.classList.toggle('pcol', !!bc); if (bc) { bn.style.setProperty('--pc', bc.h); bn.style.setProperty('--pt', bc.tx); }
+  bn.innerHTML = `${bc ? `<span class="bcol"><i></i>${esc(bc.n)}</span>` : ''}<span class="tag">${esc(tag)}</span><span>${esc(txt)}</span>`;
+  renderPLeg();
   $('#legend').innerHTML = CK.map(k => `<span><b style="color:${CONTS[k].col}">■</b> ${CONTS[k].n} (+${CONTS[k].b})</span>`).join('') + '<span>- - - puente entre continentes</span>';
+}
+
+function renderPLeg() {
+  const el = $('#pleg'); if (!el || !G) return;
+  el.innerHTML = G.P.map(q => { const c = COLS[q.col], now = q.i === G.cur && G.phase !== 'over';
+    const tok = q.sk && q.sk.f && q.sk.f !== 'clasica' && typeof fichaSVG === 'function' ? fichaSVG(q.sk.f, c.h) : `<circle class="tk" r="16" fill="${c.h}"/>`;
+    return `<span class="plg ${now ? 'now' : ''} ${q.alive ? '' : 'dead'}" style="--pc:${c.h}" title="${esc(q.name)} · ${esc(c.n)} · ${cnt(q.i)} países"><svg viewBox="-27 -27 54 54" width="32" height="32" aria-hidden="true"><g class="cn">${tok}<text class="num" y="7" text-anchor="middle" font-size="20" font-weight="700" fill="${c.tx}">${cnt(q.i)}</text></g></svg><span><b>${esc(q.name)}</b><small>${esc(c.n)}</small></span></span>`; }).join('');
 }
 
 /* ---------- Panel lateral ---------- */
@@ -2866,12 +2892,12 @@ function sideHTML() {
     <button class="btn alt sm" data-act="cont">Continentes</button></div></div>`;
   const plist = `<div class="card"><h4>Jugadores</h4>
     <div class="plh"><span></span><span></span><span title="Países">Paí</span><span title="Ejércitos">Ejé</span><span title="Tarjetas">Tar</span></div>
-    <div class="plist">${G.P.map(q => `<div class="pl ${q.i === G.cur && G.phase !== 'over' ? 'me' : ''} ${q.alive ? '' : 'dead'}">${pdot(q)}<span>${q.sk && q.sk.esc && typeof escSVG === 'function' ? escSVG(q.sk.esc, 14) : ''}${esc(q.name)}${q.sk && q.sk.lv ? ' <small class="plv">Nv ' + q.sk.lv + '</small>' : ''}${q.sk && q.sk.t ? '<small class="ttl">«' + esc(q.sk.t) + '»</small>' : ''}${q.bot ? ' <small>(bot · ' + BOT_NAMES[q.dlvl || 3] + ')</small>' : ''}${q.alive && G.P.some(b => b.bot && b.alive && b.watch === q.i) ? ' <span class="aim" title="Los bots ven que va muy bien y lo están frenando">en la mira</span>' : ''}</span><span class="n">${cnt(q.i)}</span><span class="n">${armiesOf(q.i)}</span><span class="n">${q.cards.length}</span></div>`).join('')}</div>
+    <div class="plist">${G.P.map(q => `<div class="pl ${q.i === G.cur && G.phase !== 'over' ? 'me' : ''} ${q.alive ? '' : 'dead'}" style="--pc:${COLS[q.col].h}">${pdot(q)}<span><span class="cchip" style="background:${COLS[q.col].h};color:${COLS[q.col].tx}">${esc(COLS[q.col].n)}</span>${q.sk && q.sk.esc && typeof escSVG === 'function' ? escSVG(q.sk.esc, 14) : ''}${esc(q.name)}${q.sk && q.sk.lv ? ' <small class="plv">Nv ' + q.sk.lv + '</small>' : ''}${q.sk && q.sk.t ? '<small class="ttl">«' + esc(q.sk.t) + '»</small>' : ''}${q.bot ? ' <small>(bot · ' + BOT_NAMES[q.dlvl || 3] + ')</small>' : ''}${q.alive && G.P.some(b => b.bot && b.alive && b.watch === q.i) ? ' <span class="aim" title="Los bots ven que va muy bien y lo están frenando">en la mira</span>' : ''}</span><span class="n">${cnt(q.i)}</span><span class="n">${armiesOf(q.i)}</span><span class="n">${q.cards.length}</span></div>`).join('')}</div>
     <div class="rl" style="margin-top:6px">Meta común: ${G.mode === 'short' ? '50 países' : '30 países'}${G.mode === 'full' ? ' · objetivo secreto' : ''}.</div></div>`;
   const hv = UI.hview || 'plays';
   const logc = `<div class="card wide"><div class="hhead"><h4>${hv === 'plays' ? 'Jugada a jugada' : 'Bitácora'}</h4><div class="htabs"><button class="chip ${hv === 'plays' ? 'on' : ''}" data-act="hview" data-v="plays">Jugadas</button><button class="chip ${hv === 'log' ? 'on' : ''}" data-act="hview" data-v="log">Bitácora</button></div></div>
     ${hv === 'plays' ? `<div class="hlist">${histHTML((G.hist || []).slice(-6).reverse())}</div><button class="btn alt" data-act="histall" style="margin-top:6px;width:100%">Ver historial completo</button>` : `<div id="log">${G.log.slice(-40).reverse().map(l => `<div>${esc(l)}</div>`).join('')}</div>`}</div>`;
-  return `<div class="card wide"><div class="turnhead">${heroOf(p) ? heroCard(heroOf(p), 'sm', p.col) : `<span class="dot" style="background:${col.h}"></span>`}<div><div class="nm">${esc(p.name)}${heroOf(p) ? `<div class="htitle">${esc(heroOf(p).title)}</div>` : ''}${p.bot ? ' <small>(bot)</small>' : ''}</div><div class="ph">${esc(tag)}${G.phase === 'play' && !G.rmode && !G.played[G.cur] ? ' · sin incorporación' : ''}</div></div></div>${sitHTML()}${pools}${atk}${acts ? `<div class="actions">${acts}</div>` : ''}</div>${roundView()}${roll}${plist}${tools}${logc}`;
+  return `<div class="card wide" style="border-left:8px solid ${col.h}"><div class="turnhead">${heroOf(p) ? heroCard(heroOf(p), 'sm', p.col) : `<span class="dot" style="background:${col.h}"></span>`}<div><div class="nm">${esc(p.name)}${heroOf(p) ? `<div class="htitle">${esc(heroOf(p).title)}</div>` : ''}${p.bot ? ' <small>(bot)</small>' : ''}</div><div class="ph">${esc(tag)}${G.phase === 'play' && !G.rmode && !G.played[G.cur] ? ' · sin incorporación' : ''}</div></div></div>${sitHTML()}${pools}${atk}${acts ? `<div class="actions">${acts}</div>` : ''}</div>${roundView()}${roll}${plist}${tools}${logc}`;
 }
 function heroEvents() {
   if (!G || !G.hist) return;
