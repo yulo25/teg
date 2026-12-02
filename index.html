@@ -648,6 +648,13 @@ svg#map{touch-action:none;transform-origin:0 0;backface-visibility:hidden}
 .plg.dead{opacity:.4;text-decoration:line-through}
 .plg .tk{stroke:#1d1a14;stroke-width:2.4}
 @media (max-width:600px){.plg{font-size:12px;padding:1px 7px 1px 2px}.plg svg{width:28px;height:28px}#banner .bcol{font-size:10px;padding:1px 7px 1px 3px}}
+
+.onlb{display:none;margin-left:6px;font-size:10.5px;font-weight:700;color:#1f8a3b;letter-spacing:.04em;white-space:nowrap}
+.onlb:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#2fbf54;margin-right:4px;vertical-align:0;box-shadow:0 0 0 2px rgba(47,191,84,.25);animation:onlp 2s ease-in-out infinite}
+.onl .onlb{display:inline}
+.onld{display:none;width:9px;height:9px;border-radius:50%;background:#2fbf54;box-shadow:0 0 0 2px #fff,0 0 6px #2fbf54;align-self:flex-start;margin-left:-2px;animation:onlp 2s ease-in-out infinite}
+.plg.onl .onld{display:block}
+@keyframes onlp{50%{box-shadow:0 0 0 4px rgba(47,191,84,.15)}}
 </style>
 </head>
 <body>
@@ -2708,7 +2715,8 @@ function renderPLeg() {
   const el = $('#pleg'); if (!el || !G) return;
   el.innerHTML = G.P.map(q => { const c = COLS[q.col], now = q.i === G.cur && G.phase !== 'over';
     const tok = q.sk && q.sk.f && q.sk.f !== 'clasica' && typeof fichaSVG === 'function' ? fichaSVG(q.sk.f, c.h) : `<circle class="tk" r="16" fill="${c.h}"/>`;
-    return `<span class="plg ${now ? 'now' : ''} ${q.alive ? '' : 'dead'}" style="--pc:${c.h}" title="${esc(q.name)} · ${esc(c.n)} · ${cnt(q.i)} países"><svg viewBox="-27 -27 54 54" width="32" height="32" aria-hidden="true"><g class="cn">${tok}<text class="num" y="7" text-anchor="middle" font-size="20" font-weight="700" fill="${c.tx}">${cnt(q.i)}</text></g></svg><span><b>${esc(q.name)}</b><small>${esc(c.n)}</small></span></span>`; }).join('');
+    return `<span class="plg ${now ? 'now' : ''} ${q.alive ? '' : 'dead'}" style="--pc:${c.h}" ${NET.on && q.pid && !q.bot ? `data-pid="${esc(q.pid)}"` : ''} title="${esc(q.name)} · ${esc(c.n)} · ${cnt(q.i)} países"><svg viewBox="-27 -27 54 54" width="32" height="32" aria-hidden="true"><g class="cn">${tok}<text class="num" y="7" text-anchor="middle" font-size="20" font-weight="700" fill="${c.tx}">${cnt(q.i)}</text></g></svg><span><b>${esc(q.name)}</b><small>${esc(c.n)}</small></span>${NET.on && q.pid && !q.bot ? '<i class="onld" title="en línea"></i>' : ''}</span>`; }).join('');
+  if (typeof presPaint === 'function') presPaint();
 }
 
 /* ---------- Panel lateral ---------- */
@@ -2892,7 +2900,7 @@ function sideHTML() {
     <button class="btn alt sm" data-act="cont">Continentes</button></div></div>`;
   const plist = `<div class="card"><h4>Jugadores</h4>
     <div class="plh"><span></span><span></span><span title="Países">Paí</span><span title="Ejércitos">Ejé</span><span title="Tarjetas">Tar</span></div>
-    <div class="plist">${G.P.map(q => `<div class="pl ${q.i === G.cur && G.phase !== 'over' ? 'me' : ''} ${q.alive ? '' : 'dead'}" style="--pc:${COLS[q.col].h}">${pdot(q)}<span><span class="cchip" style="background:${COLS[q.col].h};color:${COLS[q.col].tx}">${esc(COLS[q.col].n)}</span>${q.sk && q.sk.esc && typeof escSVG === 'function' ? escSVG(q.sk.esc, 14) : ''}${esc(q.name)}${q.sk && q.sk.lv ? ' <small class="plv">Nv ' + q.sk.lv + '</small>' : ''}${q.sk && q.sk.t ? '<small class="ttl">«' + esc(q.sk.t) + '»</small>' : ''}${q.bot ? ' <small>(bot · ' + BOT_NAMES[q.dlvl || 3] + ')</small>' : ''}${q.alive && G.P.some(b => b.bot && b.alive && b.watch === q.i) ? ' <span class="aim" title="Los bots ven que va muy bien y lo están frenando">en la mira</span>' : ''}</span><span class="n">${cnt(q.i)}</span><span class="n">${armiesOf(q.i)}</span><span class="n">${q.cards.length}</span></div>`).join('')}</div>
+    <div class="plist">${G.P.map(q => `<div class="pl ${q.i === G.cur && G.phase !== 'over' ? 'me' : ''} ${q.alive ? '' : 'dead'}" style="--pc:${COLS[q.col].h}" ${NET.on && q.pid && !q.bot ? `data-pid="${esc(q.pid)}"` : ''}>${pdot(q)}<span><span class="cchip" style="background:${COLS[q.col].h};color:${COLS[q.col].tx}">${esc(COLS[q.col].n)}</span>${q.sk && q.sk.esc && typeof escSVG === 'function' ? escSVG(q.sk.esc, 14) : ''}${esc(q.name)}${q.sk && q.sk.lv ? ' <small class="plv">Nv ' + q.sk.lv + '</small>' : ''}${q.sk && q.sk.t ? '<small class="ttl">«' + esc(q.sk.t) + '»</small>' : ''}${q.bot ? ' <small>(bot · ' + BOT_NAMES[q.dlvl || 3] + ')</small>' : ''}${NET.on && q.pid && !q.bot ? ONLB : ''}${q.alive && G.P.some(b => b.bot && b.alive && b.watch === q.i) ? ' <span class="aim" title="Los bots ven que va muy bien y lo están frenando">en la mira</span>' : ''}</span><span class="n">${cnt(q.i)}</span><span class="n">${armiesOf(q.i)}</span><span class="n">${q.cards.length}</span></div>`).join('')}</div>
     <div class="rl" style="margin-top:6px">Meta común: ${G.mode === 'short' ? '50 países' : '30 países'}${G.mode === 'full' ? ' · objetivo secreto' : ''}.</div></div>`;
   const hv = UI.hview || 'plays';
   const logc = `<div class="card wide"><div class="hhead"><h4>${hv === 'plays' ? 'Jugada a jugada' : 'Bitácora'}</h4><div class="htabs"><button class="chip ${hv === 'plays' ? 'on' : ''}" data-act="hview" data-v="plays">Jugadas</button><button class="chip ${hv === 'log' ? 'on' : ''}" data-act="hview" data-v="log">Bitácora</button></div></div>
@@ -3771,6 +3779,7 @@ async function claimBots() {
 /* Recibir el estado de la sala */
 function onRoom(snap) {
   const R = snap.val(); if (!R) return;
+  NET.rpres = R.pres || {}; presPaint(); if (!PRES.on.room && NET.room) presSync();
   NET.meta = R.meta || NET.meta;
   if (R.fx && R.fx.t && R.fx.t !== NET.fxT) { const fresh = Date.now() - R.fx.t < 15000; NET.fxT = R.fx.t; if (fresh && R.fx.k === 'pitan' && typeof pitada === 'function') pitada(R.fx.by, true); }
   if (R.state && (R.ver || 0) > NET.ver) {
@@ -3859,6 +3868,7 @@ async function openRoom(code) {
   if (!s.val().state) renderLobby();
 }
 function leaveRoom() {
+  presDrop('room');
   if (NET.unsub) NET.unsub(); NET.unsub = null; NET.on = false; NET.room = null; G = null; document.title = 'TEG Virtual';
   try { history.replaceState(null, '', location.pathname); } catch (e) { }
 }
@@ -3871,13 +3881,14 @@ function renderLobby() {
   $('#setup').innerHTML = `<div class="sheet online"><h2>Sala <span class="olcode">${NET.room}</span></h2>
     <p>Pasale a tus amigos este link o el código <b>${NET.room}</b>:</p>
     <div class="oljoin"><input readonly value="${esc(link)}" id="ollink"><button class="btn" data-act="olcopy">Copiar</button><button class="btn red" data-act="olshare">Compartir</button></div>
-    <h3>Mesa</h3><div class="olseats">${seats.map((x, i) => `<div class="olseat ${iAm(x.pid) ? 'me' : ''}">
+    <h3>Mesa</h3><div class="olseats">${seats.map((x, i) => `<div class="olseat ${iAm(x.pid) ? 'me' : ''}" ${x.pid ? `data-pid="${esc(x.pid)}"` : ''}>
       ${x.hero ? heroCard(HERO(x.hero), 'xs', x.col) : `<span class="dot" style="background:${COLS[x.col].h}"></span>`}
-      <span>${x.bot ? `${esc(x.name)} <small>(bot · ${BOT_NAMES[x.lvl]})</small>` : x.pid ? `<b>${esc(x.name)}</b>${iAm(x.pid) ? ' <small>(vos)</small>' : ''}` : '<i>esperando amigo…</i>'}</span></div>`).join('')}</div>
+      <span>${x.bot ? `${esc(x.name)} <small>(bot · ${BOT_NAMES[x.lvl]})</small>` : x.pid ? `<b>${esc(x.name)}</b>${iAm(x.pid) ? ' <small>(vos)</small>' : ''}${ONLB}` : '<i>esperando amigo…</i>'}</span></div>`).join('')}</div>
     ${!meIn && open ? joinForm(seats) : ''}
     ${host ? `<div class="startrow"><button class="btn red big" data-act="olstart" ${open ? 'disabled' : ''}>${open ? 'Faltan ' + open + ' jugador' + (open > 1 ? 'es' : '') : 'Empezar la partida'}</button><button class="btn alt" data-act="olleave">Salir</button></div>`
       : `<p class="note">${meIn ? 'Listo: esperá a que quien creó la sala empiece la partida.' : open ? '' : 'La sala está completa.'}</p><div class="startrow"><button class="btn alt" data-act="olleave">Salir</button></div>`}
   </div>`;
+  presPaint();
 }
 function joinForm(seats) {
   const usedH = seats.map(x => x.hero).filter(Boolean), usedC = seats.filter(x => x.pid || x.bot).map(x => x.col);
@@ -3937,6 +3948,37 @@ setInterval(() => { if (NET.on && G && G.phase !== 'over' && G.P[G.cur] && !UI.a
 const _render0 = render;
 render = function () { _render0(); if (NET.on && G) document.title = humanTurn() ? '¡Te toca! · TEG Virtual' : 'TEG Virtual'; };
 
+/* ---------- Presencia: «en línea» ---------- */
+const ONLB = '<span class="onlb">en línea</span>';
+const PRES = { on: {}, hb: 0 };
+function presTargets() {
+  const t = {}, vis = document.visibilityState === 'visible';
+  if (!vis || !NET.db) return t;
+  if (NET.room) t.room = 'rooms/' + NET.room + '/pres/' + myPid();
+  if (NET.user && NET.myLigas) for (const id of NET.myLigas) t['l:' + id] = 'leagues/' + id + '/pres/' + NET.user.uid;
+  return t;
+}
+function presSync() {
+  if (!NET.db) return;
+  const want = presTargets(), now = Date.now();
+  for (const k of Object.keys(PRES.on)) if (want[k] !== PRES.on[k]) presDrop(k);
+  for (const k of Object.keys(want)) {
+    const r = NET.fb.ref(NET.db, want[k]); NET.fb.set(r, now).catch(() => { });
+    if (!PRES.on[k] && NET.fb.onDisconnect) try { NET.fb.onDisconnect(r).remove(); } catch (e) { }
+    PRES.on[k] = want[k];
+  }
+  clearTimeout(PRES.hb); if (Object.keys(want).length) PRES.hb = setTimeout(presSync, 60000);
+}
+function presDrop(k) { const p = PRES.on[k]; if (!p) return; delete PRES.on[k]; try { const r = NET.fb.ref(NET.db, p); NET.fb.remove(r).catch(() => { }); if (NET.fb.onDisconnect) NET.fb.onDisconnect(r).cancel(); } catch (e) { } }
+function presIsOn(pid) {
+  if (!pid) return false; const now = Date.now(), fresh = t => typeof t === 'number' && now - t < 150000;
+  return fresh((NET.rpres || {})[pid]) || fresh(((NET.liga && NET.liga.pres) || {})[pid]);
+}
+function presPaint() { document.querySelectorAll('[data-pid]').forEach(el => el.classList.toggle('onl', presIsOn(el.dataset.pid))); }
+document.addEventListener('visibilitychange', () => presSync());
+window.addEventListener('pagehide', () => { for (const k of Object.keys(PRES.on)) presDrop(k); });
+setInterval(presPaint, 30000);
+
 /* ===================== Cuenta con Google, guardado en la nube y ligas ===================== */
 const authReady = () => !!(FBCFG && FBCFG.apiKey);
 async function authInit() {
@@ -3962,7 +4004,7 @@ async function login() {
     else alertBox('No se pudo iniciar sesión: ' + esc((e && e.message) || e));
   }
 }
-async function logout() { if (NET.authMod) await NET.authMod.signOut(NET.auth); NET.user = null; NET.me = myPid(); if (typeof progReset === 'function') progReset(); renderAccount(); rerenderHome(); }
+async function logout() { if (NET.authMod) await NET.authMod.signOut(NET.auth); NET.user = null; NET.myLigas = null; presSync(); NET.me = myPid(); if (typeof progReset === 'function') progReset(); renderAccount(); rerenderHome(); }
 function rerenderHome() { if ($('#setup').hidden || NET.on) return; const s = UI.scr; if (s === 'menu') renderMenu(); else if (s === 'ach') renderAch(); else if (s === 'skin') renderSkins(); else if (s === 'cfg') renderCfg(); else if (s === 'setup') { UI.su = null; renderSetup(); } }
 const uref = p => NET.fb.ref(NET.db, 'users/' + NET.user.uid + (p ? '/' + p : ''));
 
@@ -3980,6 +4022,7 @@ async function cloudPull() {
   try {
     const s = (await NET.fb.get(uref())).val() || {};
     if (typeof progLoad === 'function') { progLoad(s.prog); if (!s.prog) progSave(true); }
+    NET.myLigas = Object.keys(s.leagues || {}); presSync();
     // campaña
     const local = storyLoad(), cloud = s.story ? JSON.parse(s.story) : null, merged = mergeStory(local, cloud);
     if (merged) { try { localStorage.setItem(STORY_KEY, JSON.stringify(merged)); } catch (e) { } if (JSON.stringify(merged) !== s.story) NET.fb.set(uref('story'), JSON.stringify(merged)); }
@@ -4042,7 +4085,7 @@ async function createLiga() {
   const id = newLigaId(), u = NET.user;
   await NET.fb.set(lref(id), { name, owner: u.uid, created: Date.now(), status: 'abierta', cur: 0, rules: { rev, defensive: true, noDes: false, rounds: true },
     members: { [u.uid]: { name: (u.displayName || 'Jugador').split(' ')[0], photo: u.photoURL || '', hero: null, t: Date.now() } } });
-  await NET.fb.set(uref('leagues/' + id), Date.now());
+  await NET.fb.set(uref('leagues/' + id), Date.now()); NET.myLigas = [...new Set([...(NET.myLigas || []), id])]; presSync();
   openLiga(id);
 }
 async function openLiga(id) {
@@ -4054,7 +4097,7 @@ async function openLiga(id) {
   if (NET.ligaUnsub) NET.ligaUnsub();
   NET.ligaId = id;
   try { history.replaceState(null, '', '#liga=' + id); } catch (e) { }
-  NET.ligaUnsub = NET.fb.onValue(lref(id), snap => { NET.liga = snap.val(); if (NET.ligaId === id && !NET.on) renderLiga(); ligaAdvance(id).catch(() => { }); });
+  NET.ligaUnsub = NET.fb.onValue(lref(id), snap => { const prev = NET.liga, L = snap.val(); NET.liga = L; const onlyPres = prev && L && JSON.stringify(Object.assign({}, prev, { pres: 0 })) === JSON.stringify(Object.assign({}, L, { pres: 0 })); if (NET.ligaId === id && !NET.on) { if (onlyPres) presPaint(); else renderLiga(); } if (!onlyPres) ligaAdvance(id).catch(() => { }); });
 }
 function ligaMesaStatus(m) { return m.result ? 'terminada' : 'en juego'; }
 async function renderLiga() {
@@ -4068,7 +4111,7 @@ async function renderLiga() {
   $('#setup').hidden = false; $('#game').hidden = true; $('#hNew').hidden = true;
   const fechas = arrOf(L.fechas).map((f, fi) => `<div class="lgfecha"><h4>Fecha ${fi + 1}</h4>${arrOf(f.mesas).map((m, mi) => {
     m.players = arrOf(m.players); const mineT = m.players.includes(me);
-    return `<div class="lgmesa ${mineT ? 'mine' : ''}"><span class="lgm">Mesa ${mi + 1}</span><span class="lgps">${m.players.map(u => `<span class="lgp">${face(u)}${esn(u)}${m.result && m.result[u] ? ` <b>${m.result[u].pts}</b>` : ''}</span>`).join('')}</span>
+    return `<div class="lgmesa ${mineT ? 'mine' : ''}"><span class="lgm">Mesa ${mi + 1}</span><span class="lgps">${m.players.map(u => `<span class="lgp" data-pid="${esc(u)}">${face(u)}${esn(u)}${ONLB}${m.result && m.result[u] ? ` <b>${m.result[u].pts}</b>` : ''}</span>`).join('')}</span>
       <span class="lgst" data-room="${m.room}">${m.result ? 'terminada' : '…'}</span>${!m.result && mineT ? `<button class="btn sm red" data-act="olopen" data-code="${m.room}">Jugar</button>` : `<button class="btn sm alt" data-act="olopen" data-code="${m.room}">Ver</button>`}</div>`;
   }).join('')}</div>`).join('');
   const hero = isMember && M[me].hero;
@@ -4076,7 +4119,7 @@ async function renderLiga() {
     <p class="note">${L.status === 'abierta' ? 'Inscripción abierta' : L.status === 'terminada' ? 'Liga terminada' : 'Jugando la fecha ' + ((L.cur || 0) + 1) + ' de 3'} · Reglas: ${Object.keys(L.rules.rev || {}).length ? Object.keys(L.rules.rev).map(k => REV_RULES[k].n).join(', ') : 'clásicas'}</p>
     <div class="oljoin"><input readonly value="${esc(ligaLink(id))}" id="ollink"><button class="btn" data-act="olcopy">Copiar</button><button class="btn red" data-act="lgshare">Compartir</button></div>
     ${L.status === 'terminada' && tabla.length ? `<div class="lgchamp">${face(tabla[0].uid)}<div><small>Campeón</small><b>${esc(nm(tabla[0].uid))}</b> con ${tabla[0].pts} puntos</div></div>` : ''}
-    <h3>Tabla</h3><table class="lgtab"><thead><tr><th>#</th><th>Jugador</th><th>PJ</th><th>PG</th><th>Pts</th></tr></thead><tbody>${tabla.map((x, i) => `<tr class="${x.uid === me ? 'me' : ''}"><td>${i + 1}</td><td class="lgn">${face(x.uid)}${esn(x.uid)}</td><td>${x.pj}</td><td>${x.pg}</td><td><b>${x.pts}</b></td></tr>`).join('')}</tbody></table>
+    <h3>Tabla</h3><table class="lgtab"><thead><tr><th>#</th><th>Jugador</th><th>PJ</th><th>PG</th><th>Pts</th></tr></thead><tbody>${tabla.map((x, i) => `<tr class="${x.uid === me ? 'me' : ''}"><td>${i + 1}</td><td class="lgn" data-pid="${esc(x.uid)}">${face(x.uid)}${esn(x.uid)}${ONLB}</td><td>${x.pj}</td><td>${x.pg}</td><td><b>${x.pts}</b></td></tr>`).join('')}</tbody></table>
     ${L.status === 'abierta' ? (isMember
       ? `<p>Ya estás anotado. ${owner ? 'Cuando estén todos, empezá la liga (mínimo 2 jugadores).' : 'Esperá a que quien creó la liga la empiece.'}</p>
          <div class="lghero"><span>Tu héroe para la liga:</span>${HEROES.map(h => `<button class="hsel ${hero === h.id ? 'on' : ''}" data-act="lghero" data-h="${h.id}" aria-label="${esc(h.name)}">${heroCard(h, 'xs')}</button>`).join('')}</div>
@@ -4091,11 +4134,12 @@ async function renderLiga() {
       const late = R.t && Date.now() - R.t > LIGA_PLAZO;
       el.innerHTML = c ? (iAm(c.pid) ? '<b class="olturn">¡te toca!</b>' : 'juega ' + esc(c.name)) + (late ? ' · ⏱ vencido' : '') : 'en juego'; }).catch(() => { });
   });
+  if (typeof presPaint === 'function') presPaint();
 }
 async function ligaSign() {
   const u = NET.user, id = NET.ligaId;
   await NET.fb.runTransaction(lref(id, 'members/' + u.uid), cur => cur || { name: (u.displayName || 'Jugador').split(' ')[0], photo: u.photoURL || '', hero: null, t: Date.now(), sk: (typeof mySkin === 'function' ? mySkin() : null), xc: (typeof myExtraCol === 'function' ? myExtraCol() : -1) });
-  await NET.fb.set(uref('leagues/' + id), Date.now());
+  await NET.fb.set(uref('leagues/' + id), Date.now()); NET.myLigas = [...new Set([...(NET.myLigas || []), id])]; presSync();
 }
 // arma y crea las salas de una fecha (lo hace un solo celular gracias a la transacción)
 async function ligaCrearFecha(id, fi) {
