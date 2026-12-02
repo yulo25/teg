@@ -2479,6 +2479,12 @@ function cellFill(c) {
 }
 function ringsCanvas(n) { return GEOD.cells[n].map(r => r.map(p => [p[0] * SC + OX, p[1] * SC + OY])); }
 const USED_END = {};
+// puentes de Egipto: cada uno sale de un punto distinto de la costa y llega a su país, sin cruzarse
+const BRIDGE_FIX = {
+  'Egipto|Polonia': ['Egipto', [764, 558], [720, 452]],
+  'Egipto|Turquía': ['Egipto', [780, 560], [750, 459]],
+  'Egipto|Israel': ['Egipto', [804, 561], [784, 457]],
+};
 function nearestPair(a, b) { // punto de costa más cercano, evitando que varias líneas lleguen al mismo lugar
   const A = ringsCanvas(CT[a].n).flat(), B = ringsCanvas(CT[b].n).flat(); let best = [1e18, null, null];
   const ua = USED_END[a] || [], ub = USED_END[b] || [];
@@ -2492,6 +2498,8 @@ function chaikin(p, it) { for (let k = 0; k < it; k++) { const q = []; for (let 
 const pathOf = pts => 'M' + pts.map(p => (p[0] * SC + OX).toFixed(1) + ',' + (p[1] * SC + OY).toFixed(1)).join('L') + 'Z';
 function initGeo() {
   CT.forEach(c => { const s = SEEDS[c.n]; c.x = Math.round((s[1] * SC + OX) * 10) / 10; c.y = Math.round((s[2] * SC + OY) * 10) / 10; c.m = s[0]; });
+  // fichas que tapaban los puentes de Egipto
+  for (const [n, x, y] of [['Israel', 802, 441], ['Egipto', 793, 578]]) { const c = CT[NID[n]]; if (c) { c.x = x; c.y = y; } }
   const rp = rings => rings.map(r => pathOf(r).slice(0)).join('');
   GEO = { cell: {}, land: {} };
   for (const n of Object.keys(GEOD.cells)) GEO.cell[n] = rp(GEOD.cells[n]);
@@ -2564,7 +2572,8 @@ function buildMapStatic() {
       s += `<path class="seahalo" d="${d}"/><path class="sealine" data-a="${a}" data-b="${b}" d="${d}"/><circle class="seadot" cx="${p0[0].toFixed(1)}" cy="${p0[1].toFixed(1)}" r="4.2"/><circle class="seadot" cx="${zw[0].toFixed(1)}" cy="${zw[1].toFixed(1)}" r="4.2"/>`;
       continue;
     }
-    const [, p, q] = nearestPair(a, b), dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy) || 1;
+    const fx = BRIDGE_FIX[[CT[a].n, CT[b].n].sort().join('|')];
+    const [, p, q] = fx ? [0, ...(CT[a].n === fx[0] ? [fx[1], fx[2]] : [fx[2], fx[1]])] : nearestPair(a, b), dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy) || 1;
     const nx = -dy / d, ny = dx / d, mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, bow = Math.min(0.28 * d, 70);
     const s1 = Math.hypot(mx + nx * bow - 552, my + ny * bow - 450) > Math.hypot(mx - nx * bow - 552, my - ny * bow - 450) ? 1 : -1;
     const cx = mx + nx * bow * s1, cy = my + ny * bow * s1;
