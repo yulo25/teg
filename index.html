@@ -4711,7 +4711,10 @@ function syncLigaSkins() {
 /* ===================== Chat de la sala: texto, mensajes de voz y voz en vivo ===================== */
 const CHAT = { open: false, to: '', seen: 0, msgs: [], last: 0, rec: null, recT: 0, recTimer: 0, toastT: 0 };
 const VOICE = { on: false, mic: false, sid: '', stream: null, peers: {}, list: {}, unsubRtc: null, ac: null, meters: {}, meterT: 0 };
-const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+const ICE = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
+];
 
 function chatSeats() { return ((NET.meta && NET.meta.seats) || []).filter(s => s && s.pid && !s.bot); }
 function chatWho(pid) { const s = chatSeats().find(x => x.pid === pid); return s ? { name: s.name, col: COLS[s.col] || COLS[0] } : { name: 'Alguien', col: COLS[0] }; }
@@ -4753,7 +4756,8 @@ function chatUI() {
   const vb = w.querySelector('#chVoice'), mb = w.querySelector('#chMic');
   vb.classList.toggle('on', VOICE.on); vb.title = VOICE.on ? 'Salir de la voz' : 'Entrar a la voz en vivo'; vb.setAttribute('aria-label', vb.title);
   const n = Object.keys(VOICE.list).filter(p => p !== me).length;
-  vb.dataset.n = n ? String(n) : ''; mb.hidden = !VOICE.on; mb.classList.toggle('on', VOICE.mic); mb.textContent = VOICE.mic ? '🎙️' : '🔇';
+  vb.dataset.n = n ? String(n) : '';
+  if (VOICE.on) { const st = Object.entries(VOICE.peers).map(([p, x]) => chatWho(p).name + ': ' + ({ connected: 'conectado', connecting: 'conectando…', new: 'conectando…', failed: 'sin conexión', disconnected: 'se cortó' }[x.state || 'new'] || x.state)); vb.title = 'Salir de la voz' + (st.length ? ' · ' + st.join(' · ') : ' · todavía no entró nadie más'); } mb.hidden = !VOICE.on; mb.classList.toggle('on', VOICE.mic); mb.textContent = VOICE.mic ? '🎙️' : '🔇';
   mb.title = VOICE.mic ? 'Silenciar micrófono' : 'Activar micrófono'; mb.setAttribute('aria-label', mb.title);
 }
 function chatRenderList() {
@@ -4770,8 +4774,8 @@ function chatRenderList() {
 }
 function chatToast(m) {
   const box = document.getElementById('chToasts'); if (!box) return;
-  const w = chatWho(m.pid), t = document.createElement('div'); t.className = 'cht' + (m.to ? ' priv' : ''); t.style.setProperty('--pc', w.col.h);
-  t.innerHTML = `<b>${esc(w.name)}${m.to ? ' 🔒' : ''}</b> ${m.voz ? '🎤 mensaje de voz' : esc((m.txt || '').slice(0, 90))}`;
+  const w = chatWho(m.pid), t = document.createElement('div'); t.className = 'cht' + (m.to ? ' priv' : '') + (m.sys ? ' sys' : ''); t.style.setProperty('--pc', m.sys ? '#e6b52c' : w.col.h);
+  t.innerHTML = m.sys ? esc(m.txt) : `<b>${esc(w.name)}${m.to ? ' 🔒' : ''}</b> ${m.voz ? '🎤 mensaje de voz' : esc((m.txt || '').slice(0, 90))}`;
   t.addEventListener('click', () => ACTS.chopen()); box.appendChild(t); while (box.children.length > 3) box.firstChild.remove();
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, 5000);
 }
@@ -4803,7 +4807,7 @@ function chatSendText() { const i = document.getElementById('chTxt'), v = (i.val
 
 /* ---------- Mensajes de voz (mantener apretado) ---------- */
 async function recStart() {
-  if (CHAT.rec) return;
+  if (CHAT.rec || CHAT.recBusy) return; CHAT.held = true; CHAT.recBusy = true;
   if (!navigator.mediaDevices || !window.MediaRecorder) { alertBox('Este navegador no permite grabar audio.'); return; }
   try {
     const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
@@ -4819,11 +4823,13 @@ async function recStart() {
       const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
       chatPost({ voz: b64, dur: Math.round(dur * 10) / 10 });
     };
+    CHAT.recBusy = false;
+    if (!CHAT.held) { st.getTracks().forEach(t => t.stop()); voiceNote('🎤 Listo. Ahora mantené apretado el micrófono mientras hablás.'); return; }
     CHAT.rec = r; CHAT.recT = Date.now(); CHAT.recSend = true; r.start(250); recUI(true);
     CHAT.recTimer = setInterval(() => { const s = Math.floor((Date.now() - CHAT.recT) / 1000); const el = document.getElementById('chRecT'); if (el) el.textContent = '0:' + String(s).padStart(2, '0'); if (s >= 30) recStop(true); }, 250);
-  } catch (e) { alertBox('Necesito permiso para usar el micrófono. Revisalo en la configuración del navegador.'); }
+  } catch (e) { CHAT.recBusy = false; alertBox('Necesito permiso para usar el micrófono. Revisalo en la configuración del navegador.'); }
 }
-function recStop(send) { clearInterval(CHAT.recTimer); if (!CHAT.rec) return; CHAT.recSend = !!send; try { CHAT.rec.stop(); } catch (e) { } }
+function recStop(send) { CHAT.held = false; clearInterval(CHAT.recTimer); if (!CHAT.rec) return; CHAT.recSend = !!send; try { CHAT.rec.stop(); } catch (e) { } }
 function recUI(on) { const r = document.getElementById('chRec'), h = document.getElementById('chHold'); if (r) r.hidden = !on; if (h) h.classList.toggle('rec', on); }
 function chatPlay(k) {
   const m = CHAT.msgs.find(x => x.k === k); if (!m || !m.voz) return;
@@ -4850,6 +4856,8 @@ async function voiceJoin() {
   VOICE.unsubRtc = NET.fb.onValue(vref('rtc/' + me), s => rtcInbox(s.val() || {}));
   if (VOICE.stream) meterAdd(me, VOICE.stream);
   meterLoop(); chatUI();
+  const others = Object.keys(VOICE.list).filter(x => x !== me).length;
+  voiceNote(others ? '🎧 Entraste a la voz. Conectando…' : '🎧 Entraste a la voz. Cuando otro jugador toque 🎧, se conectan solos.');
 }
 function voiceLeave() {
   if (!VOICE.on) return;
@@ -4885,10 +4893,15 @@ function peerMake(p, rsid) {
   pc.onicecandidate = e => { if (e.candidate) NET.fb.set(vref(`rtc/${p}/${myPid()}/c/${chatKey()}`), { c: JSON.stringify(e.candidate), fs: VOICE.sid, ts: rsid }).catch(() => { }); };
   pc.ontrack = e => {
     const st = e.streams[0] || new MediaStream([e.track]);
-    if (!peer.audio) { peer.audio = new Audio(); peer.audio.autoplay = true; peer.audio.playsInline = true; }
-    peer.audio.srcObject = st; peer.audio.play().catch(() => { }); meterAdd(p, st);
+    if (!peer.audio) { peer.audio = document.createElement('audio'); peer.audio.autoplay = true; peer.audio.setAttribute('playsinline', ''); peer.audio.style.display = 'none'; document.body.appendChild(peer.audio); }
+    peer.audio.srcObject = st; peer.audio.play().catch(() => { VOICE.needTap = true; voiceNote('🔈 Tocá la pantalla para escuchar la voz'); }); meterAdd(p, st);
   };
-  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') { peerClose(p); } };
+  pc.onconnectionstatechange = () => {
+    peer.state = pc.connectionState; chatUI();
+    if (pc.connectionState === 'connected' && !peer.ok) { peer.ok = true; voiceNote('🎧 Voz conectada con ' + chatWho(p).name); }
+    if (pc.connectionState === 'failed') { voiceNote('⚠️ No se pudo conectar la voz con ' + chatWho(p).name + '. Puede ser la red: probá con wifi.'); }
+  };
+  setTimeout(() => rtcInbox(VOICE.box || {}), 0);
   return peer;
 }
 async function peerOffer(p) {
@@ -4897,6 +4910,7 @@ async function peerOffer(p) {
   NET.fb.set(vref(`rtc/${p}/${myPid()}/o`), { sdp: JSON.stringify(peer.pc.localDescription), fs: VOICE.sid, ts: peer.rsid }).catch(() => { });
 }
 async function rtcInbox(box) {
+  VOICE.box = box;
   for (const [from, b] of Object.entries(box)) {
     const peer = VOICE.peers[from]; if (!peer || !b) continue;
     const ok = x => x && x.ts === VOICE.sid && x.fs === peer.rsid;
@@ -4915,7 +4929,7 @@ async function rtcInbox(box) {
 }
 function peerClose(p) {
   const peer = VOICE.peers[p]; if (!peer) return;
-  try { peer.pc.close(); } catch (e) { } if (peer.audio) { peer.audio.srcObject = null; }
+  try { peer.pc.close(); } catch (e) { } if (peer.audio) { peer.audio.srcObject = null; peer.audio.remove(); }
   delete VOICE.peers[p]; delete VOICE.meters[p];
   if (NET.db && NET.room) NET.fb.remove(vref(`rtc/${p}/${myPid()}`)).catch(() => { });
 }
@@ -4935,6 +4949,9 @@ function meterLoop() {
     }
   }, 160);
 }
+
+function voiceNote(t) { chatToast({ pid: '', txt: t, sys: 1 }); }
+document.addEventListener('pointerdown', () => { if (!VOICE.needTap) return; VOICE.needTap = false; for (const pr of Object.values(VOICE.peers)) if (pr.audio) pr.audio.play().catch(() => { }); if (VOICE.ac) VOICE.ac.resume(); }, true);
 
 /* ---------- Acciones ---------- */
 Object.assign(ACTS, {
@@ -4973,7 +4990,7 @@ Object.assign(ACTS, {
 .chrec{display:flex;align-items:center;gap:8px;padding:6px 12px;background:rgba(200,55,45,.2);font-size:13px}
 .chrec i{width:10px;height:10px;border-radius:50%;background:#ff4d4d;animation:onlp 1s infinite}.chrec button{margin-left:auto;background:none;border:1px solid #f1e5c4;color:#f1e5c4;border-radius:6px;padding:2px 8px;font:inherit;font-size:12px;cursor:pointer}
 .chtoasts{order:1;display:flex;flex-direction:column;gap:6px;align-items:flex-end;max-width:min(320px,calc(100vw - 24px))}
-#chatw.open .chtoasts{display:none}
+#chatw.open .chtoasts .cht:not(.sys){display:none}
 .cht{background:rgba(20,17,12,.92);color:#f1e5c4;border-left:5px solid var(--pc);border-radius:10px;padding:7px 12px;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;animation:chtin .3s ease-out;transition:opacity .4s,transform .4s}
 .cht b{color:var(--pc);filter:brightness(1.35)}.cht.priv{background:rgba(60,35,95,.95)}.cht.out{opacity:0;transform:translateX(30px)}
 @keyframes chtin{from{opacity:0;transform:translateX(30px)}}
