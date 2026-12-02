@@ -5044,30 +5044,82 @@ function vcItems() {
   for (const [p, pr] of Object.entries(VOICE.peers)) if (VOICE.list[p] && VOICE.list[p].cam && pr.vstream) it.push({ pid: p, st: pr.vstream });
   return it;
 }
+/* Acomodo de las burbujas: columna, fila, grilla o libre (cada una donde la dejes); tamaño y minimizar. Se guarda en el navegador. */
+const VCL = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem('teg-vcl') || '{}'); } catch (e) { } return Object.assign({ lay: 'col', sz: 1, min: false, x: 8, y: 120, pos: {} }, v); })();
+function vclSave() { try { localStorage.setItem('teg-vcl', JSON.stringify(VCL)); } catch (e) { } }
+const VCSZ = [56, 84, 120, 170];
+const clampX = x => Math.max(0, Math.min(innerWidth - 50, x)), clampY = y => Math.max(0, Math.min(innerHeight - 50, y));
 function vcRender() {
   const grid = document.getElementById('vcgrid');
   let box = grid || document.getElementById('vcb');
   if (!grid) {
     if (!NET.room) { if (box) box.remove(); return; }
-    if (!box) { box = document.createElement('div'); box.id = 'vcb'; box.innerHTML = '<div class="vcgrip" title="Arrastrá para mover">⋮⋮</div>'; document.body.appendChild(box); vcDrag(box); }
+    if (!box) {
+      box = document.createElement('div'); box.id = 'vcb';
+      box.innerHTML = `<div class="vcbar"><span class="vcgrip" title="Arrastrá para mover todo">⋮⋮</span>
+        <button data-vl="col" title="En columna">⇅</button><button data-vl="row" title="En fila">⇆</button><button data-vl="grid" title="En grilla">▦</button><button data-vl="free" title="Libres: mové cada una donde quieras">✥</button>
+        <button data-vs="-1" title="Más chicas">−</button><button data-vs="1" title="Más grandes">+</button><button data-vm title="Minimizar">▾</button></div><div class="vcwrap"></div>`;
+      document.body.appendChild(box); vcBar(box);
+    }
   } else { const fl = document.getElementById('vcb'); if (fl) fl.remove(); }
+  const wrap = grid || box.querySelector('.vcwrap');
   const items = vcItems(), keep = new Set(items.map(x => x.pid));
-  box.querySelectorAll('.vbub').forEach(el => { if (!keep.has(el.dataset.pid)) el.remove(); });
-  for (const x of items) {
-    let el = box.querySelector(`.vbub[data-pid="${CSS.escape(x.pid)}"]`);
+  wrap.querySelectorAll('.vbub').forEach(el => { if (!keep.has(el.dataset.pid)) el.remove(); });
+  items.forEach((x, k) => {
+    let el = wrap.querySelector(`.vbub[data-pid="${CSS.escape(x.pid)}"]`);
     const w = chatWho(x.pid);
-    if (!el) { el = document.createElement('div'); el.className = 'vbub' + (x.self ? ' self' : ''); el.dataset.pid = x.pid; el.innerHTML = '<video autoplay playsinline muted></video><span></span>'; el.addEventListener('click', () => el.classList.toggle('big')); box.appendChild(el); }
+    if (!el) { el = document.createElement('div'); el.className = 'vbub' + (x.self ? ' self' : ''); el.dataset.pid = x.pid; el.innerHTML = '<video autoplay playsinline muted></video><span></span>'; wrap.appendChild(el); if (grid) el.addEventListener('click', () => el.classList.toggle('big')); else vcBubDrag(el, box); }
     el.style.setProperty('--pc', w.col.h); el.querySelector('span').textContent = x.self ? 'Vos' : w.name;
     const v = el.querySelector('video'); if (v.srcObject !== x.st) { v.srcObject = x.st; v.play().catch(() => { }); }
-  }
-  if (!grid) box.hidden = !items.length;
-  else { const e = document.getElementById('vcempty'); if (e) e.hidden = !!items.length; }
+    if (!grid) { // posición en modo libre
+      if (VCL.lay === 'free') { const p = VCL.pos[x.pid] || (VCL.pos[x.pid] = [clampX(VCL.x + k * 30), clampY(VCL.y + 40 + k * (VCSZ[VCL.sz] + 10))]); el.style.left = p[0] + 'px'; el.style.top = p[1] + 'px'; }
+      else { el.style.left = el.style.top = ''; }
+    }
+  });
+  if (!grid) {
+    box.hidden = !items.length; box.dataset.lay = VCL.lay; box.classList.toggle('min', VCL.min);
+    box.style.setProperty('--vs', VCSZ[VCL.sz] + 'px'); box.style.left = clampX(VCL.x) + 'px'; box.style.top = clampY(VCL.y) + 'px';
+    box.querySelectorAll('[data-vl]').forEach(b => b.classList.toggle('on', b.dataset.vl === VCL.lay));
+    const m = box.querySelector('[data-vm]'); m.textContent = VCL.min ? `▸ ${items.length}` : '▾'; m.title = VCL.min ? 'Mostrar las cámaras' : 'Minimizar';
+  } else { const e = document.getElementById('vcempty'); if (e) e.hidden = !!items.length; }
 }
-function vcDrag(box) {
-  const g = box.querySelector('.vcgrip'); let sx, sy, ox, oy;
-  g.addEventListener('pointerdown', e => { e.preventDefault(); g.setPointerCapture(e.pointerId); const r = box.getBoundingClientRect(); sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top; });
-  g.addEventListener('pointermove', e => { if (sx === undefined) return; box.style.left = Math.max(0, Math.min(innerWidth - 60, ox + e.clientX - sx)) + 'px'; box.style.top = Math.max(0, Math.min(innerHeight - 60, oy + e.clientY - sy)) + 'px'; });
-  g.addEventListener('pointerup', () => { sx = undefined; });
+function vcBar(box) {
+  box.querySelector('.vcbar').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.vl) { VCL.lay = b.dataset.vl; VCL.min = false; if (VCL.lay === 'free') VCL.pos = {}; }
+    else if (b.dataset.vs) VCL.sz = Math.max(0, Math.min(VCSZ.length - 1, VCL.sz + +b.dataset.vs));
+    else if (b.hasAttribute('data-vm')) VCL.min = !VCL.min;
+    box.querySelectorAll('.vbub.big').forEach(x => x.classList.remove('big'));
+    vclSave(); vcRender(); box.querySelectorAll('video').forEach(v => v.play().catch(() => { }));
+  });
+  // arrastrar la barra mueve todo (en modo libre, también las burbujas)
+  const g = box.querySelector('.vcgrip'); let st = null;
+  g.addEventListener('pointerdown', e => { e.preventDefault(); g.setPointerCapture(e.pointerId); st = { x: e.clientX, y: e.clientY, bx: VCL.x, by: VCL.y, pos: JSON.parse(JSON.stringify(VCL.pos)) }; });
+  g.addEventListener('pointermove', e => {
+    if (!st) return; const dx = e.clientX - st.x, dy = e.clientY - st.y;
+    VCL.x = clampX(st.bx + dx); VCL.y = clampY(st.by + dy); box.style.left = VCL.x + 'px'; box.style.top = VCL.y + 'px';
+    if (VCL.lay === 'free') box.querySelectorAll('.vbub').forEach(el => { const p = st.pos[el.dataset.pid]; if (p) { el.style.left = clampX(p[0] + dx) + 'px'; el.style.top = clampY(p[1] + dy) + 'px'; } });
+  });
+  const end = () => { if (!st) return; if (VCL.lay === 'free') box.querySelectorAll('.vbub').forEach(el => { VCL.pos[el.dataset.pid] = [parseFloat(el.style.left) || 0, parseFloat(el.style.top) || 0]; }); st = null; vclSave(); };
+  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+}
+// cada burbuja: tocar = agrandar; arrastrar = moverla (libre) o mover todo el grupo
+function vcBubDrag(el, box) {
+  let st = null;
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); const r = el.getBoundingClientRect(); st = { x: e.clientX, y: e.clientY, ex: r.left, ey: r.top, bx: VCL.x, by: VCL.y, moved: false }; });
+  el.addEventListener('pointermove', e => {
+    if (!st) return; const dx = e.clientX - st.x, dy = e.clientY - st.y;
+    if (!st.moved && Math.hypot(dx, dy) < 6) return; st.moved = true; el.classList.add('drag');
+    if (VCL.lay === 'free') { el.style.left = clampX(st.ex + dx) + 'px'; el.style.top = clampY(st.ey + dy) + 'px'; }
+    else { VCL.x = clampX(st.bx + dx); VCL.y = clampY(st.by + dy); box.style.left = VCL.x + 'px'; box.style.top = VCL.y + 'px'; }
+  });
+  const end = () => {
+    if (!st) return; el.classList.remove('drag');
+    if (!st.moved) el.classList.toggle('big');
+    else if (VCL.lay === 'free') VCL.pos[el.dataset.pid] = [parseFloat(el.style.left), parseFloat(el.style.top)];
+    st = null; vclSave();
+  };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', () => { if (st) { st.moved = true; end(); } });
 }
 
 /* ---------- Videollamada sin partida ---------- */
@@ -5164,20 +5216,30 @@ Object.assign(ACTS, {
 .cht b{color:var(--pc);filter:brightness(1.35)}.cht.priv{background:rgba(60,35,95,.95)}.cht.out{opacity:0;transform:translateX(30px)}
 @keyframes chtin{from{opacity:0;transform:translateX(30px)}}
 .talk .hav,.pl.talk,.plg.talk,.olseat.talk{box-shadow:0 0 0 3px #2fbf54,0 0 12px #2fbf54!important}
-#vcb{position:fixed;left:8px;top:120px;z-index:70;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+#vcb{position:fixed;left:8px;top:120px;z-index:70;--vs:84px}
 #vcb[hidden]{display:none}
-.vcgrip{cursor:grab;touch-action:none;background:rgba(20,17,12,.85);color:#e6b52c;border-radius:8px;padding:0 8px;font-size:14px;letter-spacing:-2px;user-select:none}
-.vbub{position:relative;width:84px;height:84px;border-radius:50%;overflow:hidden;border:3px solid var(--pc);box-shadow:0 6px 18px rgba(0,0,0,.5);background:#111;cursor:pointer;transition:width .2s,height .2s,border-radius .2s}
-.vbub video{width:100%;height:100%;object-fit:cover;display:block}.vbub.self video{transform:scaleX(-1)}
-.vbub span{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:10px;font-weight:700;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.75));padding:6px 2px 3px}
-.vbub.big{width:min(240px,60vw);height:min(180px,45vw);border-radius:12px}
+.vcbar{display:inline-flex;align-items:center;gap:2px;background:rgba(20,17,12,.88);border-radius:10px;padding:3px 4px;margin-bottom:6px;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.vcbar button{background:none;border:0;color:#e9dcb5;font:700 14px system-ui;min-width:26px;height:26px;border-radius:6px;cursor:pointer;padding:0 5px}
+.vcbar button:hover{background:rgba(255,255,255,.12)}.vcbar button.on{background:#e6b52c;color:#1d1a14}
+.vcgrip{cursor:grab;touch-action:none;color:#e6b52c;padding:0 6px;font-size:15px;letter-spacing:-2px;user-select:none}
+#vcb.min .vcwrap,#vcb.min [data-vl],#vcb.min [data-vs]{display:none}
+.vcwrap{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+#vcb[data-lay=row] .vcwrap{flex-direction:row;flex-wrap:nowrap;align-items:flex-start;max-width:calc(100vw - 20px);overflow-x:auto}
+#vcb[data-lay=grid] .vcwrap{display:grid;grid-template-columns:repeat(2,var(--vs));gap:8px}
+.vbub{position:relative;width:var(--vs,84px);height:var(--vs,84px);border-radius:50%;overflow:hidden;border:3px solid var(--pc);box-shadow:0 6px 18px rgba(0,0,0,.5);background:#111;cursor:pointer;touch-action:none;flex:none;transition:width .2s,height .2s,border-radius .2s}
+#vcb[data-lay=free] .vbub{position:fixed;z-index:70}
+.vbub.drag{cursor:grabbing;transition:none;opacity:.9;z-index:71}
+.vbub video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}.vbub.self video{transform:scaleX(-1)}
+.vbub span{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:10px;font-weight:700;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.75));padding:6px 2px 3px;pointer-events:none}
+#vcb .vbub.big{width:min(260px,62vw);height:min(195px,46vw);border-radius:12px}
+#vcb[data-lay=grid] .vbub.big{grid-column:1/-1}
 .vbub.talk{box-shadow:0 0 0 3px #2fbf54,0 0 14px #2fbf54!important}
 .vcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
 .vcgrid .vbub{width:100%;height:auto;aspect-ratio:4/3;border-radius:12px}.vcgrid .vbub.big{grid-column:1/-1;width:100%;height:auto}.vcgrid .vbub span{font-size:13px}
 .vcjoin{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:12px 0}.vcjoin input{padding:8px 10px;border-radius:8px;border:2px solid #6b5a36;font:inherit;display:block}
 .vcmem{display:flex;flex-wrap:wrap;gap:6px}.vcm{display:inline-flex;align-items:center;gap:5px;background:#e9dcb5;border-radius:999px;padding:3px 10px;border:1.5px solid var(--pc)}.vcm i{width:10px;height:10px;border-radius:50%;background:var(--pc)}
 .chb#chCam.on{background:#2f6fb8;border-color:#9cc8ff}
-@media (max-width:600px){.vbub{width:64px;height:64px}#vcb{top:110px}}
+
 @media (max-width:700px){body:has(#dock:not([hidden])) #chatw{bottom:auto;top:70px}body:has(#dock:not([hidden])) .chbar{order:0}}
 @media (max-width:600px){.chb{width:46px;height:46px;font-size:20px}#chatw{right:8px;bottom:8px}.chpanel{height:min(420px,58vh)}}
 `;
