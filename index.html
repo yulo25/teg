@@ -2686,7 +2686,7 @@ function hint() {
   if (G.phase === 'over') return ['Fin', 'Partida terminada.'];
   if (p.bot) return ['Bot', p.name + ' está jugando…'];
   if (p.afk) return ['Bot', 'Un bot juega este turno por ' + p.name + ' (pasaron 24 h).'];
-  if (NET.on && !iAm(p.pid)) return ['En línea', 'Esperando a que juegue ' + p.name + '… Te avisamos cuando te toque.'];
+  if (NET.on && !iAm(p.pid)) return ['Turno de ' + p.name, 'Esperando a que juegue ' + p.name + '… Te avisamos cuando te toque.'];
   switch (G.phase) {
     case 'claim': return ['Reparto', 'Tocá un país libre para ocuparlo con 1 ejército.'];
     case 'place1': case 'place2': case 'placeShort':
@@ -2906,7 +2906,7 @@ function sideHTML() {
   const hv = UI.hview || 'plays';
   const logc = `<div class="card wide"><div class="hhead"><h4>${hv === 'plays' ? 'Jugada a jugada' : 'Bitácora'}</h4><div class="htabs"><button class="chip ${hv === 'plays' ? 'on' : ''}" data-act="hview" data-v="plays">Jugadas</button><button class="chip ${hv === 'log' ? 'on' : ''}" data-act="hview" data-v="log">Bitácora</button></div></div>
     ${hv === 'plays' ? `<div class="hlist">${histHTML((G.hist || []).slice(-6).reverse())}</div><button class="btn alt" data-act="histall" style="margin-top:6px;width:100%">Ver historial completo</button>` : `<div id="log">${G.log.slice(-40).reverse().map(l => `<div>${esc(l)}</div>`).join('')}</div>`}</div>`;
-  return `<div class="card wide" style="border-left:8px solid ${col.h}"><div class="turnhead">${heroOf(p) ? heroCard(heroOf(p), 'sm', p.col) : `<span class="dot" style="background:${col.h}"></span>`}<div><div class="nm">${esc(p.name)}${heroOf(p) ? `<div class="htitle">${esc(heroOf(p).title)}</div>` : ''}${p.bot ? ' <small>(bot)</small>' : ''}</div><div class="ph">${esc(tag)}${G.phase === 'play' && !G.rmode && !G.played[G.cur] ? ' · sin incorporación' : ''}</div></div></div>${sitHTML()}${pools}${atk}${acts ? `<div class="actions">${acts}</div>` : ''}</div>${roundView()}${roll}${plist}${tools}${logc}`;
+  return `<div class="card wide" style="border-left:8px solid ${col.h}"><div class="turnhead">${heroOf(p) ? heroCard(heroOf(p), 'sm', p.col) : `<span class="dot" style="background:${col.h}"></span>`}<div><div class="nm" ${NET.on && p.pid && !p.bot ? `data-pid="${esc(p.pid)}"` : ''}>${esc(p.name)}${NET.on && p.pid && !p.bot ? ONLB : ''}${heroOf(p) ? `<div class="htitle">${esc(heroOf(p).title)}</div>` : ''}${p.bot ? ' <small>(bot)</small>' : ''}</div><div class="ph">${esc(tag)}${G.phase === 'play' && !G.rmode && !G.played[G.cur] ? ' · sin incorporación' : ''}</div></div></div>${sitHTML()}${pools}${atk}${acts ? `<div class="actions">${acts}</div>` : ''}</div>${roundView()}${roll}${plist}${tools}${logc}`;
 }
 function heroEvents() {
   if (!G || !G.hist) return;
@@ -2929,7 +2929,7 @@ function render() {
   renderMap(); renderBanner(); heroEvents(); sfxEvents(); if (typeof progTick === 'function') progTick();
   const phShown = phaseFx();
   if (G.rev && G.rev.sit && G.sit && UI.sitSeen !== G.sitNo) { UI.sitSeen = G.sitNo; if (G.phase === 'play') { if (phShown) { UI.sitUntil = Date.now() + 1400 + 2300; setTimeout(() => { if (G && G.phase === 'play') { showSitFx(); } }, 1400); } else { showSitFx(); } } }
-  $('#side').innerHTML = sideHTML();
+  $('#side').innerHTML = sideHTML(); if (typeof presPaint === 'function') presPaint();
   renderPass(); save(); storyCheck(); if (NET.on && G && G.liga && G.phase === 'over' && typeof ligaReport === 'function') ligaReport().catch(() => { });
   if (G.phase === 'over' && !UI.wonShown) { UI.wonShown = true; showWinner(); }
 }
