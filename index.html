@@ -661,13 +661,15 @@ svg#map{touch-action:none;transform-origin:0 0;backface-visibility:hidden}
 .hback:hover{background:rgba(241,229,196,.18)}.hback:active{transform:scale(.94)}.hback[hidden]{display:none}
 @media (max-width:600px){.hback{width:36px;height:36px;font-size:20px}}
 .ed-cl .mhero,.ed-cl .hpq,.ed-cl .hgrid,.ed-cl .lghero,.ed-cl .edhide,.ed-cl [data-act="stopen"],.ed-cl .sk-m,.ed-cl [data-cat="m"]{display:none!important}.ed-cl .hpick{pointer-events:none;border:0}
+/* celular: con la flecha de volver a la vista, el sello reemplaza al texto para que la barra entre en la pantalla */
+@media (max-width:560px){header.top:has(#hBack:not([hidden])) .htx{display:none}header.top h1{min-width:0}}
 </style>
 </head>
 <body>
 <div id="app">
   <header class="top">
     <button class="hback" id="hBack" data-act="navback" aria-label="Volver a la pantalla anterior" title="Volver" hidden>←</button>
-    <h1>T.E.G. Virtual</h1><small>Plan Táctico y Estratégico de la Guerra</small>
+    <h1><span class="htx">T.E.G. Virtual</span></h1><small>Plan Táctico y Estratégico de la Guerra</small>
     <span class="sp"></span>
     <button class="btn sm" data-act="pitan" title="Pegarse una pitada" aria-label="Pegarse una pitada">🌿</button>
     <button class="btn sm" data-act="snd" id="hSnd" aria-label="Silenciar">🔊</button>
@@ -695,6 +697,7 @@ const HIMG = {"yulo": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA
 /* Edición: '' = la del grupo (con personajes); 'cl' = clásica para otros amigos (sin personajes, por rondas, sin canje defensivo) */
 const EDITION = /*EDITION*/'';
 const ED_CL = EDITION === 'cl';
+const BOOT_HASH = location.hash || ''; // el link de invitación (#sala=, #liga=, #vc=) se guarda antes de que la navegación cambie la dirección
 if (ED_CL) document.documentElement.classList.add('ed-cl');
 //#ENGINE-START
 /* ===== Datos del tablero ===== */
@@ -2945,7 +2948,7 @@ function sideHTML() {
     } else if (G.phase === 'play' && G.step === 'card') {
       const elig = cardEligible();
       acts = `<button class="btn red" data-act="claimcard" ${elig && p.cards.length < 5 ? '' : 'disabled'}>Solicitar tarjeta</button>
-        ${G.defensive ? `<button class="btn alt" data-act="cards" ${canDefTrade() ? '' : 'disabled'}>Canje defensivo</button>` : ''}
+        ${G.defensive ? `<button class="btn alt" data-act="cards" ${canDefTrade() ? '' : 'disabled'}>Canje defensivo</button>` : p.cards.length >= 5 ? `<button class="btn alt" data-act="cards" ${canDefTrade() ? '' : 'disabled'}>Canjear tarjetas</button>` : ''}
         <button class="btn alt" data-act="endturn">Terminar turno</button>`;
     }
   }
@@ -5369,11 +5372,11 @@ setTimeout(() => { if (NAV.key === null) { if (!$('#game').hidden) navMark(NET.o
 function start(d) {
   soundBtn();
   if (typeof authInit === 'function') authInit().catch(() => { });
-  const lm = (location.hash || '').match(/liga=([A-Z0-9]{6})/i);
+  const lm = BOOT_HASH.match(/liga=([A-Z0-9]{6})/i);
   if (lm) { renderMenu(); openLiga(lm[1]).catch(e => renderMenu()); return; }
-  const vm = (location.hash || '').match(/vc=([A-Z0-9]{5})/i);
+  const vm = BOOT_HASH.match(/vc=([A-Z0-9]{5})/i);
   if (vm) { renderMenu(); setTimeout(() => vcOpen(vm[1]).catch(() => renderMenu()), 0); return; }
-  const hm = (location.hash || '').match(/sala=([A-Z0-9]{5})/i);
+  const hm = BOOT_HASH.match(/sala=([A-Z0-9]{5})/i);
   if (hm) { renderMenu(); openRoom(hm[1]).catch(e => renderOnline('No se pudo entrar a la sala: ' + esc(e.message || e))); return; }
   if (d && d.G && d.G.phase) { G = d.G; fixOld(); UI.ack = -1; UI.wonShown = G.phase === 'over'; toGame(); after(); }
   else renderMenu();
