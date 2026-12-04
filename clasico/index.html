@@ -663,6 +663,21 @@ svg#map{touch-action:none;transform-origin:0 0;backface-visibility:hidden}
 .ed-cl .mhero,.ed-cl .hpq,.ed-cl .hgrid,.ed-cl .lghero,.ed-cl .edhide,.ed-cl [data-act="stopen"],.ed-cl .sk-m,.ed-cl [data-cat="m"]{display:none!important}.ed-cl .hpick{pointer-events:none;border:0}
 /* celular: con la flecha de volver a la vista, el sello reemplaza al texto para que la barra entre en la pantalla */
 @media (max-width:560px){header.top:has(#hBack:not([hidden])) .htx{display:none}header.top h1{min-width:0}}
+@media (max-width:420px){header.top{gap:5px}header.top .btn.sm{padding-left:9px;padding-right:9px}header.top h1{overflow:hidden;white-space:nowrap}header.top .htx{overflow:hidden;text-overflow:ellipsis}}
+@media (max-width:380px){header.top .htx{display:none}header.top .btn.sm{padding-left:7px;padding-right:7px}}
+.ph3{font-family:var(--fd);font-weight:400;letter-spacing:.06em;margin:14px 0 6px;font-size:19px}
+.pcard{border:2px solid #b9a57a;border-radius:12px;padding:8px 10px;margin:6px 0;background:#fff8e6;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}
+.pcard .pct,.pcard .pwho,.pcard .pdur{grid-column:1}.pcard .btn{grid-column:2;grid-row:1/4}
+.pcard.wait{opacity:.8;border-style:dashed}.pwho{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pwho span{color:#6b5a36;font-size:13px}.pdur{font-size:13px;color:#6b5a36}
+.pcdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--pc);border:1.5px solid #1d1a14;margin-right:4px;vertical-align:-1px}
+.pstep{font-weight:700;margin:12px 0 6px;display:flex;align-items:center;gap:8px}.pstep .pn{width:22px;height:22px;border-radius:50%;background:var(--brick,#a8322a);color:#fff;display:grid;place-items:center;font-size:13px}
+.pchips{display:flex;flex-wrap:wrap;gap:6px}
+.pchip{border:2px solid #b9a57a;background:#fff8e6;border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer;display:inline-flex;align-items:center}
+.pchip.on{border-color:#a8322a;background:#a8322a;color:#fff}.pchip.on .pcdot{border-color:#fff}
+.ptypes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}@media (max-width:520px){.ptypes{grid-template-columns:1fr}}
+.ptype{border:2px solid #b9a57a;background:#fff8e6;border-radius:12px;padding:9px 10px;font:inherit;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:3px}
+.ptype small{color:#6b5a36;font-size:12.5px;line-height:1.3}.ptype.on{border-color:#a8322a;box-shadow:0 0 0 2px #a8322a inset;background:#fbe9e3}.ptype:disabled{opacity:.45;cursor:default}
+.psum{background:#f3e7c6;border-radius:10px;padding:8px 10px;margin:12px 0 4px}.pnote{margin-top:14px}
 </style>
 </head>
 <body>
@@ -673,6 +688,7 @@ svg#map{touch-action:none;transform-origin:0 0;backface-visibility:hidden}
     <span class="sp"></span>
     <button class="btn sm" data-act="pitan" title="Pegarse una pitada" aria-label="Pegarse una pitada">🌿</button>
     <button class="btn sm" data-act="snd" id="hSnd" aria-label="Silenciar">🔊</button>
+    <button class="btn sm" data-act="reload" id="hReload" title="Recargar la página para traer la última versión" aria-label="Recargar la página">⟳</button>
     <button class="btn sm" data-act="help">Reglas</button>
     <button class="btn sm" data-act="newgame" id="hNew" hidden>Nueva partida</button>
   </header>
@@ -1003,6 +1019,7 @@ function beginTurn() {
   const p = G.P[G.cur];
   G.conq = 0; G.last = -1; G.regrouped = false; G.botRg = false; G.arrived.fill(0); G.gotCard = false;
   G.placed = []; G.lastRoll = null; G.lastMis = null; G.pend = null; G.botAtk = 0; G.botTraded = false; G.botMis = false; G.turnNo++; G.xinc = false;
+  if (G.pacts && G.pacts.length) cleanPacts(); // vencen los pactos por tiempo
   if (G.misArr) G.misArr.fill(0);
   if (!G.rmode && G.rev.sit && G.played[G.cur] !== undefined && G.played.some(x => x)) {
     if (!G.P[G.lapStart].alive) G.lapStart = nextAliveFrom(G.lapStart);
@@ -1089,6 +1106,9 @@ function pactBlock(from, to) {
   }
   return null;
 }
+// rondas: en modo por rondas, las rondas de ataque; si no, vueltas completas de turnos
+const pactAge = () => G.rmode ? (G.roundNo || 0) : (G.lapNo || 0);
+function pactLeft(x) { return x.exp > 0 ? Math.max(0, x.exp - pactAge()) : 0; }
 function pactText(x) {
   if (x.type === 'border') return 'No agresión entre ' + CT[x.ca].n + ' (' + nm(x.a) + ') y ' + CT[x.cb].n + ' (' + nm(x.b) + ')';
   if (x.type === 'world') return 'No agresión mundial entre ' + nm(x.a) + ' y ' + nm(x.b);
@@ -1105,8 +1125,11 @@ function pactValid(t) {
 }
 function addPact(t) {
   if (!pactValid(t)) return false;
-  G.pacts.push({ id: G.nid++, type: t.type, a: t.a, b: t.b, ca: t.ca ?? -1, cb: t.cb ?? -1, breaker: null, until: -1 });
-  lg('Pacto: ' + pactText(G.pacts[G.pacts.length - 1]) + '.');
+  const dur = Math.max(0, Math.min(3, +t.dur || 0));
+  // 1 ronda = cubre la próxima ronda de ataques completa (o la vuelta en curso y la siguiente)
+  const exp = dur ? pactAge() + dur + (G.rmode ? (G.rphase === 'inc' ? 0 : 1) : (G.cur !== G.lapStart ? 1 : 0)) : 0;
+  G.pacts.push({ id: G.nid++, type: t.type, a: t.a, b: t.b, ca: t.ca ?? -1, cb: t.cb ?? -1, breaker: null, until: -1, exp });
+  lg('Pacto: ' + pactText(G.pacts[G.pacts.length - 1]) + (dur ? ' por ' + dur + ' ronda' + (dur > 1 ? 's' : '') : ', hasta que alguien lo rompa') + '.');
   return true;
 }
 function breakPact(id, by) {
@@ -1120,6 +1143,7 @@ function breakPact(id, by) {
 function cleanPacts() {
   G.pacts = G.pacts.filter(x => {
     if (!G.P[x.a].alive || !G.P[x.b].alive) return false;
+    if (x.exp > 0 && pactAge() >= x.exp) { lg('Terminó el pacto: ' + pactText(x) + '.'); return false; }
     if (x.type === 'border') return G.own[x.ca] === x.a && G.own[x.cb] === x.b;
     if (x.type === 'intl') return G.own[x.ca] === x.a || G.own[x.ca] === x.b;
     return true;
@@ -1300,7 +1324,7 @@ function endTurn() {
   if (G.rmode) { advanceRound(); return true; }
   do { G.cur = seatNext(G.cur); } while (!G.P[G.cur].alive);
   if (!G.P[G.lapStart].alive) G.lapStart = nextAliveFrom(G.lapStart);
-  if (G.cur === G.lapStart && roundEndCheck()) return true;
+  if (G.cur === G.lapStart) { G.lapNo = (G.lapNo || 0) + 1; if (roundEndCheck()) return true; }
   beginTurn();
   return true;
 }
@@ -3115,34 +3139,95 @@ function dkPreview() {
   if (f) f.textContent = G.arm[k.from] - k.n; if (g) g.textContent = G.arm[k.to] + k.n;
 }
 function closeDock() { UI.dock = null; UI.rg = null; const d = $('#dock'); d.hidden = true; d.style.display = 'none'; d.innerHTML = ''; }
-const PNAME = { border: 'No agresión entre países limítrofes', world: 'No agresión mundial', intl: 'Zona internacional' };
-function openPacts() {
-  const v = viewer(); const me = G.cur, mine = !G.P[me].bot;
-  const pd = UI.pactDraft || (UI.pactDraft = { type: 'border', b: -1, ca: -1, cb: -1 });
-  const others = G.P.filter(q => q.alive && q.i !== me);
-  if (pd.b < 0 || !others.some(q => q.i === pd.b)) pd.b = others.length ? others[0].i : -1;
-  const myC = [], theirC = [];
-  if (pd.b >= 0) {
-    for (let c = 0; c < NC; c++) if (G.own[c] === me && ADJ[c].some(t => G.own[t] === pd.b)) myC.push(c);
-    if (!myC.includes(pd.ca)) pd.ca = myC.length ? myC[0] : -1;
-    if (pd.ca >= 0) ADJ[pd.ca].forEach(t => { if (G.own[t] === pd.b) theirC.push(t); });
-    if (!theirC.includes(pd.cb)) pd.cb = theirC.length ? theirC[0] : -1;
-  }
-  const list = G.pacts.length ? G.pacts.map(x => `<div class="pactli"><span>${esc(pactText(x))}${x.breaker !== null ? ' <small>(ruptura anunciada por ' + esc(nm(x.breaker)) + ')</small>' : ''}</span>${mine && (x.a === me || x.b === me) && x.breaker === null ? `<button class="btn alt sm" data-act="breakpact" data-id="${x.id}">${x.type === 'intl' ? 'Terminar' : 'Romper'}</button>` : ''}</div>`).join('') : '<p>No hay pactos vigentes.</p>';
-  openModal(`<h2>Pactos</h2><p class="note">Los pactos son públicos. Un pacto de no agresión impide atacar entre esos países (o entre esos colores). Para romperlo hay que anunciarlo: se sigue respetando hasta que termine el próximo turno de la otra parte. Si otro color ocupa uno de los países, el pacto cae. Las alianzas para atacar a un tercero no están permitidas.</p>
-    ${list}
-    ${mine ? `<h3 style="font-family:var(--fd);font-weight:400;letter-spacing:.08em;margin:16px 0 4px">Proponer un pacto (${esc(G.P[me].name)})</h3>
-    <div class="fl"><label for="pt">Tipo</label><select id="pt" data-pd="type">${Object.entries(PNAME).map(([k, n]) => `<option value="${k}" ${pd.type === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-    <div class="fl"><label for="pb">Con</label><select id="pb" data-pd="b">${others.map(q => `<option value="${q.i}" ${pd.b === q.i ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select></div>
-    ${pd.type !== 'world' ? `<div class="fl"><label for="pca">${pd.type === 'intl' ? 'País (tuyo)' : 'Tu país'}</label><select id="pca" data-pd="ca">${myC.map(c => `<option value="${c}" ${pd.ca === c ? 'selected' : ''}>${esc(CT[c].n)}</option>`).join('')}</select></div>` : ''}
-    ${pd.type === 'border' ? `<div class="fl"><label for="pcb">Su país</label><select id="pcb" data-pd="cb">${theirC.map(c => `<option value="${c}" ${pd.cb === c ? 'selected' : ''}>${esc(CT[c].n)}</option>`).join('')}</select></div>` : ''}
-    ${pd.type === 'intl' ? '<p class="note">Zona internacional: un país con un solo ejército que ambos dejan de reforzar y se turnan para conquistar sin pelear entre sí.</p>' : ''}` : ''}
-    <div class="actions">${mine ? '<button class="btn red" data-act="proposepact">Proponer</button>' : ''}<button class="btn alt" data-act="closemodal">Cerrar</button></div>`, true);
+const PNAME = { world: 'No agresión total', border: 'Frontera', intl: 'Zona internacional' };
+const PDESC = { world: 'No se pueden atacar en ningún lado del mapa.', border: 'No se atacan entre un país tuyo y uno suyo que limitan.', intl: 'Un país tuyo limítrofe que los dos dejan de reforzar y se turnan sin pelear.' };
+const PICON = { world: '🤝', border: '🛡️', intl: '🏳️' };
+function pactMe() { if (NET.on) return mySeat(); const c = G.P[G.cur]; return c && !c.bot ? c.i : -1; }
+const pwho = i => `<span class="pcdot" style="--pc:${COLS[G.P[i].col].h}"></span>${esc(G.P[i].name)}`;
+function pactDetail(x) { return x.type === 'border' ? `${esc(CT[x.ca].n)} ↔ ${esc(CT[x.cb].n)}` : x.type === 'intl' ? `en ${esc(CT[x.ca].n)}` : 'en todo el mapa'; }
+function pactDur(x) { if (x.breaker !== null) return `Lo rompió ${esc(nm(x.breaker))}: vale hasta que termine el próximo turno de ${esc(nm(x.until))}`; const l = pactLeft(x) - 1; return x.exp > 0 ? (l <= 0 ? 'Termina al final de esta ronda' : 'Esta ronda y ' + (l === 1 ? '1 más' : l + ' más')) : 'Hasta que alguien lo rompa'; }
+function pactOptions(me, b) { // pares de frontera y países para zona internacional
+  const pairs = [], intl = [];
+  for (let c = 0; c < NC; c++) if (G.own[c] === me) { const t = ADJ[c].filter(x => G.own[x] === b); t.forEach(x => pairs.push([c, x])); if (t.length) intl.push(c); }
+  return { pairs, intl };
 }
-function askPact(t) {
-  openModal(`<h2>Propuesta de pacto</h2><p>${pn(t.a)} propone a ${pn(t.b)}:</p><p><b>${esc(PNAME[t.type])}</b>${t.type !== 'world' ? ': ' + esc(CT[t.ca].n) + (t.type === 'border' ? ' y ' + esc(CT[t.cb].n) : '') : ''}.</p>
-    <p>¿${esc(nm(t.b))} acepta?</p><div class="actions"><button class="btn alt" data-act="pactno">Rechazar</button><button class="btn red" data-act="pactyes">Aceptar</button></div>`);
+function openPacts() {
+  const me = pactMe(), pd = UI.pactDraft || (UI.pactDraft = { b: -1, type: '', ca: -1, cb: -1, dur: 0 });
+  const act = G.pacts.length ? G.pacts.map(x => `<div class="pcard"><div class="pct">${PICON[x.type]} <b>${PNAME[x.type]}</b> · ${pactDetail(x)}</div>
+      <div class="pwho">${pwho(x.a)} <span>y</span> ${pwho(x.b)}</div><div class="pdur">${pactDur(x)}</div>
+      ${me >= 0 && (x.a === me || x.b === me) && x.breaker === null ? `<button class="btn alt sm" data-act="breakpact" data-id="${x.id}">Romper</button>` : ''}</div>`).join('')
+    : '<p class="note">No hay pactos vigentes.</p>';
+  const pend = NET.on && NET.pq ? Object.values(NET.pq).filter(q => q.k === 'ask' && q.st === 'ask' && G.P[q.t.a] && G.P[q.t.b]) : [];
+  const pendH = pend.length ? '<h3 class="ph3">Esperando respuesta</h3>' + pend.map(q => `<div class="pcard wait"><div class="pct">${PICON[q.t.type]} <b>${PNAME[q.t.type]}</b> · ${pactDetail(q.t)}</div><div class="pwho">${pwho(q.t.a)} <span>le propuso a</span> ${pwho(q.t.b)}</div></div>`).join('') : '';
+  let form = '';
+  if (me < 0) form = `<p class="note">${NET.on ? 'Mirás la partida sin un lugar en la mesa.' : 'Los pactos se proponen en el turno de cada jugador.'}</p>`;
+  else {
+    const others = G.P.filter(q => q.alive && q.i !== me);
+    if (!others.some(q => q.i === pd.b)) pd.b = -1;
+    const op = pd.b >= 0 ? pactOptions(me, pd.b) : { pairs: [], intl: [] };
+    if (pd.type === 'border' && !op.pairs.some(([a, b]) => a === pd.ca && b === pd.cb)) { pd.ca = pd.cb = -1; }
+    if (pd.type === 'intl' && !op.intl.includes(pd.ca)) pd.ca = -1;
+    const can = { world: true, border: op.pairs.length > 0, intl: op.intl.length > 0 };
+    if (pd.type && !can[pd.type]) pd.type = '';
+    const ready = pd.b >= 0 && pd.type && (pd.type === 'world' || pd.ca >= 0);
+    form = `<h3 class="ph3">Proponer un pacto</h3>
+    <div class="pstep"><span class="pn">1</span> ¿Con quién?</div>
+    <div class="pchips">${others.map(q => `<button class="pchip ${pd.b === q.i ? 'on' : ''}" data-act="pdset" data-k="b" data-v="${q.i}">${pwho(q.i)}</button>`).join('')}</div>
+    ${pd.b >= 0 ? `<div class="pstep"><span class="pn">2</span> ¿Qué tipo?</div>
+    <div class="ptypes">${['world', 'border', 'intl'].map(k => `<button class="ptype ${pd.type === k ? 'on' : ''}" data-act="pdset" data-k="type" data-v="${k}" ${can[k] ? '' : 'disabled'}><b>${PICON[k]} ${PNAME[k]}</b><small>${can[k] ? PDESC[k] : 'No tienen países limítrofes.'}</small></button>`).join('')}</div>` : ''}
+    ${pd.type === 'border' ? `<div class="pstep"><span class="pn">3</span> ¿Qué frontera?</div><div class="pchips">${op.pairs.map(([a, b]) => `<button class="pchip ${pd.ca === a && pd.cb === b ? 'on' : ''}" data-act="pdset" data-k="pair" data-v="${a}-${b}">Tu ${esc(CT[a].n)} ↔ su ${esc(CT[b].n)}</button>`).join('')}</div>` : ''}
+    ${pd.type === 'intl' ? `<div class="pstep"><span class="pn">3</span> ¿Qué país?</div><div class="pchips">${op.intl.map(c => `<button class="pchip ${pd.ca === c ? 'on' : ''}" data-act="pdset" data-k="ca" data-v="${c}">${esc(CT[c].n)}</button>`).join('')}</div>` : ''}
+    ${pd.type ? `<div class="pstep"><span class="pn">${pd.type === 'world' ? 3 : 4}</span> ¿Por cuánto tiempo?</div>
+    <div class="pchips">${[[1, '1 ronda'], [2, '2 rondas'], [3, '3 rondas'], [0, 'Hasta romperlo']].map(([v, n]) => `<button class="pchip ${pd.dur === v ? 'on' : ''}" data-act="pdset" data-k="dur" data-v="${v}">${n}</button>`).join('')}</div>` : ''}
+    ${ready ? `<p class="psum">Le vas a proponer a <b>${esc(G.P[pd.b].name)}</b>: ${PNAME[pd.type].toLowerCase()} ${pactDetail(pd)}, ${pd.dur ? 'por ' + pd.dur + ' ronda' + (pd.dur > 1 ? 's' : '') : 'hasta que alguien lo rompa'}.</p>` : ''}`;
+    UI.pactReady = ready;
+  }
+  openModal(`<h2>Pactos</h2>
+    <h3 class="ph3">Vigentes</h3>${act}${pendH}${form}
+    <p class="note pnote">Los pactos son públicos. Para romper uno hay que anunciarlo: se respeta hasta que termine el próximo turno del otro. Las alianzas para atacar a un tercero no están permitidas.</p>
+    <div class="actions">${me >= 0 ? `<button class="btn red" data-act="proposepact" ${UI.pactReady ? '' : 'disabled'}>Proponer</button>` : ''}<button class="btn alt" data-act="closemodal">Cerrar</button></div>`, true);
+}
+function pactSummary(t) { return `${PICON[t.type]} <b>${PNAME[t.type]}</b> · ${pactDetail(t)} · ${t.dur ? t.dur + ' ronda' + (t.dur > 1 ? 's' : '') : 'hasta romperlo'}`; }
+function askPact(t) { // mismo dispositivo: se pasa el celular
+  openModal(`<h2>Propuesta de pacto</h2><p>${pwho(t.a)} le propone a ${pwho(t.b)}:</p><p class="psum">${pactSummary(t)}</p>
+    <p>Pasale el dispositivo a <b>${esc(nm(t.b))}</b>. ¿Acepta?</p><div class="actions"><button class="btn alt" data-act="pactno">Rechazar</button><button class="btn red" data-act="pactyes">Aceptar</button></div>`);
   UI.pactPending = t;
+}
+function pactResult(t, ok) {
+  openModal(`<h2>${ok ? 'Pacto aceptado' : 'Pacto rechazado'}</h2><p>${pwho(t.b)} ${ok ? 'aceptó' : 'rechazó'} tu propuesta:</p><p class="psum">${pactSummary(t)}</p><div class="actions"><button class="btn red" data-act="closemodal">Listo</button></div>`);
+}
+/* En línea: las propuestas viajan por rooms/CODE/pq; las aplica quien tiene el turno (como los abandonos) */
+function pqSend(o) { const k = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); return NET.fb.set(rref(NET.room, 'pq/' + k), Object.assign({ at: Date.now() }, o)).catch(() => { }); }
+function netPacts(Q) {
+  if (!NET.on || !G) return;
+  NET.pq = Q || {};
+  UI.pqSeen = UI.pqSeen || {};
+  const first = NET.pqRoom !== NET.room; NET.pqRoom = NET.room;
+  const c = G.P[G.cur], may = G.phase !== 'over' && (iAmSeat(G.cur) || (c && (c.bot || c.afk)));
+  const up = {}; let ch = false;
+  for (const [k, q] of Object.entries(NET.pq)) {
+    const t = q.t || {}, A = G.P[t.a], B = G.P[t.b];
+    if (q.st === 'yes' && may) {
+      if (q.k === 'brk') { if (breakPact(q.id, q.by)) ch = true; up[k + '/st'] = 'done'; }
+      else { const ok = addPact(t); ch = ch || ok; up[k + '/st'] = ok ? 'done' : 'bad'; }
+    }
+    if (q.k !== 'ask' || !A || !B) continue;
+    if (q.st === 'ask' && iAm(B.pid) && !UI.pqSeen[k]) { UI.pqSeen[k] = 1; if (Date.now() - q.at < 864e5) pactAskOnline(k, t); }
+    if (['done', 'bad', 'no'].includes(q.st) && iAm(A.pid) && !UI.pqSeen[k + q.st]) {
+      UI.pqSeen[k + q.st] = 1;
+      if (!first && q.st !== 'done') chatToast({ sys: 1, txt: q.st === 'no' ? nm(t.b) + ' rechazó tu pacto.' : 'El pacto con ' + nm(t.b) + ' ya no era válido.' });
+      if (!first && q.st === 'done') chatToast({ sys: 1, txt: nm(t.b) + ' aceptó tu pacto 🤝' });
+    }
+  }
+  if (Object.keys(up).length) NET.fb.update(rref(NET.room, 'pq'), up).catch(() => { });
+  if (ch) { netPush(true); render(); }
+  if ($('#modal').classList.contains('open') && $('#modal').querySelector('.pcard,.pchips')) openPacts();
+}
+function pactAskOnline(k, t) {
+  if (typeof sfx === 'function') try { sfx('card'); } catch (e) { }
+  UI.pqAsk = { k, t };
+  openModal(`<h2>Te proponen un pacto</h2><p>${pwho(t.a)} te propone:</p><p class="psum">${pactSummary(t)}</p>
+    <div class="actions"><button class="btn alt" data-act="pqno">Rechazar</button><button class="btn red" data-act="pqyes">Aceptar</button></div>`);
 }
 function openHelp() {
   openModal(`<div class="help"><h2>Reglas del TEG</h2>
@@ -3324,6 +3409,11 @@ const ACTS = {
   hview(d) { UI.hview = d.v; render(); },
   histall() { openHistory(); },
   hfp(d) { UI.hf.p = +d.p; openHistory(); },
+  reload() { // trae la última versión publicada; la partida local queda guardada y las salas en línea se reabren solas por el link
+    try { if (G && !NET.on) save(); } catch (e) { }
+    const h = NET.room ? '#' + (NET.meta && NET.meta.vc ? 'vc=' : 'sala=') + NET.room : (location.hash || '');
+    location.replace(location.pathname + '?v=' + Date.now() + h);
+  },
   closemodal() { closeModal(); if (G && G.phase === 'over') render(); },
   help() { openHelp(); },
   newgame() {
@@ -3404,17 +3494,39 @@ const ACTS = {
   obj() { UI.reveal = false; openObj(); },
   reveal() { UI.reveal = !UI.reveal; openObj(); },
   cont() { openCont(); },
-  pacts() { openPacts(); },
-  breakpact(d) { if (breakPact(+d.id, G.cur)) { openPacts(); render(); } },
-  proposepact() {
+  pacts() { UI.pactDraft = null; openPacts(); },
+  pdset(d) {
     const pd = UI.pactDraft; if (!pd) return;
-    const t = { type: pd.type, a: G.cur, b: pd.b, ca: pd.type === 'world' ? -1 : pd.ca, cb: pd.type === 'border' ? pd.cb : -1 };
-    if (!pactValid(t)) { UI.pactMsg = 'Ese pacto no es válido o ya existe.'; openPacts(); const m = $('#modal .mbox'); if (m) m.insertAdjacentHTML('afterbegin', '<p style="color:var(--brick);font-weight:700">Ese pacto no es válido o ya existe.</p>'); return; }
-    if (G.P[t.b].bot) { if (botAnswerPact(t)) { addPact(t); closeModal(); after(); } else { lg(G.P[t.b].name + ' rechaza el pacto de ' + G.P[t.a].name + '.'); closeModal(); after(); } return; }
+    if (d.k === 'b') { pd.b = +d.v; pd.type = ''; pd.ca = pd.cb = -1; }
+    else if (d.k === 'type') { pd.type = d.v; pd.ca = pd.cb = -1; }
+    else if (d.k === 'pair') { const [a, b] = d.v.split('-').map(Number); pd.ca = a; pd.cb = b; }
+    else pd[d.k] = +d.v;
+    const sc = $('#modal .mbox') ? $('#modal .mbox').scrollTop : 0; openPacts(); const m = $('#modal .mbox'); if (m) m.scrollTop = sc;
+  },
+  breakpact(d) {
+    const me = pactMe(); if (me < 0) return;
+    if (NET.on) { pqSend({ k: 'brk', id: +d.id, by: me, st: 'yes' }); closeModal(); chatToast({ sys: 1, txt: 'Anunciaste la ruptura del pacto.' }); return; }
+    if (breakPact(+d.id, me)) { openPacts(); render(); }
+  },
+  proposepact() {
+    const pd = UI.pactDraft, me = pactMe(); if (!pd || me < 0) return;
+    const t = { type: pd.type, a: me, b: pd.b, ca: pd.type === 'world' ? -1 : pd.ca, cb: pd.type === 'border' ? pd.cb : -1, dur: pd.dur || 0 };
+    if (!pactValid(t)) { openPacts(); const m = $('#modal .mbox'); if (m) m.insertAdjacentHTML('afterbegin', '<p style="color:var(--brick);font-weight:700">Ese pacto no es válido o ya existe.</p>'); return; }
+    UI.pactDraft = null;
+    if (G.P[t.b].bot) {
+      const ok = botAnswerPact(t);
+      if (NET.on) pqSend({ k: 'ask', t, st: ok ? 'yes' : 'no', bot: 1 });
+      else if (ok) addPact(t); else lg(nm(t.b) + ' rechaza el pacto de ' + nm(t.a) + '.');
+      if (!NET.on) after();
+      pactResult(t, ok); return;
+    }
+    if (NET.on) { pqSend({ k: 'ask', t, st: 'ask' }); openModal(`<h2>Propuesta enviada</h2><p class="psum">${pactSummary(t)}</p><p>A <b>${esc(nm(t.b))}</b> le aparece un cartel para aceptar o rechazar. Te avisamos cuando responda.</p><div class="actions"><button class="btn red" data-act="closemodal">Listo</button></div>`); return; }
     askPact(t);
   },
   pactyes() { const t = UI.pactPending; UI.pactPending = null; if (t) addPact(t); closeModal(); after(); },
-  pactno() { const t = UI.pactPending; UI.pactPending = null; if (t) lg(nm(t.b) + ' rechaza el pacto de ' + nm(t.a) + '.'); closeModal(); after(); }
+  pactno() { const t = UI.pactPending; UI.pactPending = null; if (t) lg(nm(t.b) + ' rechaza el pacto de ' + nm(t.a) + '.'); closeModal(); after(); },
+  pqyes() { const q = UI.pqAsk; UI.pqAsk = null; if (q) NET.fb.update(rref(NET.room, 'pq/' + q.k), { st: 'yes' }).catch(() => { }); closeModal(); },
+  pqno() { const q = UI.pqAsk; UI.pqAsk = null; if (q) NET.fb.update(rref(NET.room, 'pq/' + q.k), { st: 'no' }).catch(() => { }); closeModal(); }
 };
 function confirmSkipCard() { UI.skipArmed = !UI.skipArmed; if (UI.skipArmed) { flashSkip(); return false; } return true; }
 function flashSkip() { const b = document.querySelector('[data-act="endturn"]'); if (b) { b.textContent = 'Perdés la tarjeta: tocá de nuevo'; b.classList.add('red'); b.classList.remove('alt'); } setTimeout(() => { UI.skipArmed = false; if (G && humanTurn()) $('#side').innerHTML = sideHTML(); }, 3500); }
@@ -3560,7 +3672,6 @@ document.addEventListener('change', e => {
     else if (t.dataset.su === 'lvl') { r.lvl = +t.value; }
     else r.name = t.value;
   }
-  if (t.dataset.pd) { const pd = UI.pactDraft; pd[t.dataset.pd] = t.dataset.pd === 'type' ? t.value : +t.value; openPacts(); }
   if (t.id === 'defchk') UI.su.defensive = t.checked;
   if (t.id === 'deschk') UI.su.noDes = t.checked;
   if (t.name === 'dmode' && UI.su) UI.su.mode = t.value;
@@ -3881,6 +3992,7 @@ function onRoom(snap) {
     notifyTurn();
   } else if (!R.state && !$('#setup').hidden) renderLobby();
   if (R.quit && G) netApplyQuits(R.quit);
+  if (G && typeof netPacts === 'function') netPacts(R.pq || {});
   if (G && skinOverlay()) render();
   skinPushMine();
 }
@@ -4633,25 +4745,6 @@ function escSVG(code, size = 22) {
   return `<svg class="escudo" viewBox="0 0 40 48" width="${size}" height="${Math.round(size * 1.2)}" aria-hidden="true"><defs><clipPath id="${id}"><path d="${sh}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="40" height="48" fill="${A}"/>${inner}</g><path d="${sh}" fill="none" stroke="#1d1a14" stroke-width="2.2"/></svg>`;
 }
 
-/* ---------- Efectos de conquista ---------- */
-function conqFx(c, kind) {
-  if (!kind || document.hidden) return;
-  const box = $('#mapbox'), node = document.querySelector(`#gnodes g.cn[data-c="${c}"] .tk`); if (!box || !node) return;
-  const br = box.getBoundingClientRect(), r = node.getBoundingClientRect(), cx = r.left + r.width / 2 - br.left, cy = r.top + r.height / 2 - br.top;
-  const N = { humo: 9, chispas: 16, hojas: 10, fuego: 12, confeti: 22 }[kind] || 10;
-  const glyph = { hojas: '🍃', fuego: '🔥' }[kind];
-  for (let i = 0; i < N; i++) {
-    const el = document.createElement('i'); el.className = 'cfx ' + kind;
-    const a = Math.random() * Math.PI * 2, dist = 18 + Math.random() * 38;
-    el.style.left = cx + 'px'; el.style.top = cy + 'px';
-    el.style.setProperty('--dx', (Math.cos(a) * dist).toFixed(0) + 'px'); el.style.setProperty('--dy', (kind === 'humo' || kind === 'fuego' ? -30 - Math.random() * 40 : Math.sin(a) * dist).toFixed(0) + 'px');
-    el.style.setProperty('--d', (0.7 + Math.random() * 0.8).toFixed(2) + 's'); el.style.animationDelay = (Math.random() * 0.25).toFixed(2) + 's';
-    if (kind === 'confeti') el.style.background = ['#e6b52c', '#c8372d', '#2f6fb8', '#3b9a55', '#b8338f'][i % 5];
-    if (glyph) el.textContent = glyph;
-    box.appendChild(el); setTimeout(() => el.remove(), 2000);
-  }
-}
-
 /* ---------- Preferencias del dispositivo (configuración) ---------- */
 const PREF = Object.assign({ phase: true, spd: 1 }, (() => { try { return JSON.parse(localStorage.getItem('teg-prefs') || '{}'); } catch (e) { return {}; } })());
 function prefSave() { try { localStorage.setItem('teg-prefs', JSON.stringify(PREF)); } catch (e) { } }
@@ -4726,7 +4819,7 @@ function renderSkins() {
     f: it => fichaIcon(it.id, myC, 52),
     d: it => `<span class="die dz-${it.id} mini" style="--c:${COLS[myC].h};--t:${COLS[myC].tx}">${pipHTML(5)}</span>`,
     m: it => `<span class="fr-${it.id} mprev">${heroCard(hero, 'xs', myC)}</span>`,
-    x: it => `<span class="xprev">${{ '': '—', humo: '💨', chispas: '✨', hojas: '🍃', fuego: '🔥', confeti: '🎉' }[it.id]}</span>`,
+    x: it => `<span class="xprev">${FX_ICON[it.id] || FX_ICON['']}</span>`,
     t: it => `<span class="tprev">${it.id ? '«' + esc(it.id) + '»' : '—'}</span>`,
     bg: it => `<span class="bgprev bg-${it.id || 'clasico'}"><i></i></span>`,
   };
@@ -4763,7 +4856,7 @@ Object.assign(ACTS, {
   mach() { renderAch(); window.scrollTo(0, 0); },
   mskin() { renderSkins(); window.scrollTo(0, 0); },
   mcfg() { renderCfg(); window.scrollTo(0, 0); },
-  skeq(d) { if (!progOn()) return; const v = d.c === 'col' ? (d.v === '' ? '' : +d.v) : d.v; PROG.d.eq[d.c] = v; progSave(); applyViewPrefs(); renderSkins(); syncLigaSkins(); if (d.c === 'x' && v) setTimeout(() => { const t = document.querySelector('.sktile.on .xprev'); if (t) { t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop'); } }, 30); },
+  skeq(d) { if (!progOn()) return; const v = d.c === 'col' ? (d.v === '' ? '' : +d.v) : d.v; PROG.d.eq[d.c] = v; progSave(); applyViewPrefs(); renderSkins(); syncLigaSkins(); if (d.c === 'x' && v) setTimeout(() => { const t = document.querySelector('.sktile.on .xprev'); if (t) { const L = document.getElementById('fxlayer') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'fxlayer' }); const r = t.getBoundingClientRect(); fxPlay(L, r.left + r.width / 2, r.top + r.height / 2, v, .9); } }, 30); },
   escset(d) {
     if (!progOn()) return; let [p, a, b] = (PROG.d.eq.esc || 'liso:0:1').split(':');
     if (d.k === 'off') { PROG.d.eq.esc = ''; } else { if (d.k === 'p') p = d.v; if (d.k === 'a') a = d.v; if (d.k === 'b') b = d.v; PROG.d.eq.esc = [p, a, b].join(':'); }
@@ -4836,7 +4929,7 @@ header.top h1{display:flex;align-items:center;gap:9px}
 .skgrid.sk-t .sktile{min-height:60px}
 .cprev{width:34px;height:34px;border-radius:50%;border:2.5px solid #1d1a14;display:grid;place-items:center;font-weight:700}.cprev.any{background:conic-gradient(#c8372d,#e6bb2c,#3b9a55,#2f6fb8,#b8338f,#c8372d)}
 .die.mini{width:38px;height:38px;padding:5px;border-radius:8px}
-.mprev .hav{width:40px;height:40px}.xprev{font-size:28px;display:inline-block}.xprev.pop{animation:xpop .6s}@keyframes xpop{50%{transform:scale(1.6) rotate(12deg)}}
+.mprev .hav{width:40px;height:40px}.xprev{display:inline-block;line-height:0}.xprev svg{width:40px;height:40px}
 .tprev{font-style:italic;color:#7a2a1c;font-size:12px;min-height:16px}
 .bgprev{width:60px;height:38px;border-radius:6px;border:2px solid #1d1a14;display:block;position:relative;overflow:hidden;background:#8fb1b8}.bgprev i{position:absolute;inset:6px 10px;border-radius:50%;background:#dfe3d0}
 .bgprev.bg-perg{background:#cdb684}.bgprev.bg-perg i{background:#efe0b8}.bgprev.bg-noche{background:#1b2a40}.bgprev.bg-noche i{background:#3a4c66}.bgprev.bg-militar{background:#55603f}.bgprev.bg-militar i{background:#a5a582}.bgprev.bg-fuma{background:#24502c}.bgprev.bg-fuma i{background:#9cc283}
@@ -4866,12 +4959,7 @@ header.top h1{display:flex;align-items:center;gap:9px}
 #mapbox.bg-militar{background:#4a5436}#mapbox.bg-militar .seaR{fill:#5f6b4a}#mapbox.bg-militar .seaO{fill:#454f33}#mapbox.bg-militar .hemi{fill:#a5a582}
 #mapbox.bg-fuma{background:#1d3f23}#mapbox.bg-fuma .seaR{fill:#2a5a31}#mapbox.bg-fuma .seaO{fill:#1d3f23}#mapbox.bg-fuma .hemi{fill:#9cc283}#mapbox.bg-fuma .seatxt{fill:#d8f0c0}
 /* efectos de conquista */
-.cfx{position:absolute;pointer-events:none;z-index:28;font-style:normal;animation:cfx var(--d) ease-out forwards;transform:translate(-50%,-50%)}
-.cfx.humo{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,rgba(220,225,220,.9),rgba(170,180,170,0));filter:blur(1px)}
-.cfx.chispas{width:5px;height:5px;border-radius:50%;background:#ffe27a;box-shadow:0 0 8px #ffb300}
-.cfx.confeti{width:7px;height:4px;border-radius:1px}
-.cfx.hojas,.cfx.fuego{font-size:18px}
-@keyframes cfx{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}15%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.5) rotate(160deg)}}
+#fxlayer{position:fixed;inset:0;pointer-events:none;z-index:200}
 /* avisos de progreso */
 #ptoasts{position:fixed;right:12px;bottom:12px;}body:has(#chatw) #ptoasts{bottom:76px}#ptoasts{z-index:95;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none;max-width:calc(100vw - 24px)}
 .ptoast{display:flex;gap:10px;align-items:center;background:#1d1a14;color:#f1e5c4;border:2px solid #e6b52c;border-radius:12px;padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.45);transform:translateX(120%);transition:transform .35s cubic-bezier(.2,.8,.3,1.2);max-width:340px}
@@ -4880,6 +4968,140 @@ header.top h1{display:flex;align-items:center;gap:9px}
 `;
   const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
 })();
+
+/* ---------- Efectos de conquista: partículas dibujadas en un canvas (humo, chispas, hojas, fuego, confeti) ---------- */
+const CFX = { runs: [], raf: 0, spr: {} };
+// sprites suaves precalculados (blob de humo, brillo)
+function fxSprite(key, draw, s = 64) {
+  if (CFX.spr[key]) return CFX.spr[key];
+  const c = document.createElement('canvas'); c.width = c.height = s; draw(c.getContext('2d'), s); return (CFX.spr[key] = c);
+}
+const fxSmoke = (sh = 210) => { sh = Math.round(sh / 20) * 20; return fxSprite('smoke' + sh, (g, s) => {
+  for (let i = 0; i < 8; i++) { // nube irregular: varios blobs superpuestos
+    const x = s / 2 + (Math.random() - .5) * s * .3, y = s / 2 + (Math.random() - .5) * s * .3, r = s * (.2 + Math.random() * .17), c = sh + Math.round((Math.random() - .5) * 24);
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${c},${c},${c - 3},.85)`); gr.addColorStop(.55, `rgba(${c},${c},${c - 3},.4)`); gr.addColorStop(1, `rgba(${c},${c},${c - 3},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+}); };
+const fxGlow = () => fxSprite('glow', (g, s) => { const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, s, s); });
+const R = (a, b) => a + Math.random() * (b - a);
+const lerp = (a, b, t) => a + (b - a) * t;
+function fireCol(t) { // blanco → amarillo → naranja → rojo → humo
+  const st = [[0, [255, 250, 220]], [.18, [255, 214, 90]], [.45, [255, 128, 24]], [.7, [200, 40, 12]], [1, [60, 40, 35]]];
+  for (let i = 1; i < st.length; i++) if (t <= st[i][0]) { const [t0, a] = st[i - 1], [t1, b] = st[i], k = (t - t0) / (t1 - t0); return a.map((v, j) => Math.round(lerp(v, b[j], k))); }
+  return st[st.length - 1][1];
+}
+// crea las partículas de cada efecto; k = escala (1 ≈ ficha de 40 px)
+function fxSpawn(kind, k) {
+  const P = [];
+  if (kind === 'humo') {
+    for (let i = 0; i < 22; i++) P.push({ t: 'smoke', x: R(-10, 10) * k, y: R(-4, 8) * k, vx: R(-22, 22) * k, vy: R(-60, -24) * k, s: R(10, 16) * k, gs: R(24, 40) * k, life: R(1.4, 2.2), d: R(0, .35), rot: R(0, 6), vr: R(-.8, .8), sh: Math.round(R(170, 230)), a: R(.75, .95) });
+    P.push({ t: 'ring', s: 6 * k, gs: 46 * k, life: .7, d: 0, a: .45 });
+  } else if (kind === 'chispas') {
+    P.push({ t: 'flash', s: 12 * k, gs: 60 * k, life: .32, d: 0 });
+    for (let i = 0; i < 56; i++) { const a = R(-Math.PI, 0) + R(-.7, .7), v = R(110, 290) * k; P.push({ t: 'spark', x: 0, y: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: R(.55, 1.2), d: R(0, .1), w: R(1.4, 2.4) * k, g: 320 * k }); }
+  } else if (kind === 'hojas') {
+    for (let i = 0; i < 16; i++) { const a = R(0, Math.PI * 2), v = R(70, 150) * k; P.push({ t: 'leaf', x: 0, y: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 50 * k, life: R(1.7, 2.5), d: R(0, .14), s: R(7, 11) * k, rot: R(0, 6), vr: R(-5, 5), ph: R(0, 6), fl: R(5, 9), col: ['#3f8a3a', '#56a345', '#2f6e2c', '#7cbf55', '#4a9440'][i % 5], g: 70 * k }); }
+  } else if (kind === 'fuego') {
+    for (let i = 0; i < 110; i++) P.push({ t: 'flame', x: R(-15, 15) * k, y: R(-2, 10) * k, vx: R(-12, 12) * k, vy: R(-140, -60) * k, s: R(9, 17) * k, life: R(.5, 1), d: R(0, .9), ph: R(0, 6) });
+    for (let i = 0; i < 22; i++) P.push({ t: 'ember', x: R(-10, 10) * k, y: 0, vx: R(-30, 30) * k, vy: R(-150, -70) * k, life: R(.9, 1.6), d: R(0, .8), w: R(1.2, 2.2) * k, ph: R(0, 6) });
+    for (let i = 0; i < 8; i++) P.push({ t: 'smoke', x: R(-8, 8) * k, y: R(-30, -18) * k, vx: R(-10, 10) * k, vy: R(-45, -22) * k, s: R(9, 13) * k, gs: R(20, 30) * k, life: R(1.1, 1.6), d: R(.6, 1.1), rot: R(0, 6), vr: R(-.6, .6), sh: 80, a: .55 });
+  } else if (kind === 'confeti') {
+    const pal = ['#e6b52c', '#c8372d', '#2f6fb8', '#3b9a55', '#b8338f', '#f4efe2', '#ff8a3d'];
+    for (let i = 0; i < 64; i++) { const a = -Math.PI / 2 + R(-1.05, 1.05), v = R(140, 300) * k; P.push({ t: 'conf', x: 0, y: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: R(1.5, 2.3), d: R(0, .1), w: R(3.5, 5.5) * k, h: R(7, 11) * k, rot: R(0, 6), vr: R(-9, 9), ph: R(0, 6), fl: R(7, 14), col: pal[i % pal.length], g: 380 * k, sway: R(10, 30) * k }); }
+  }
+  P.forEach(p => { p.age = -p.d; p.x = p.x || 0; p.y = p.y || 0; p.px = p.x; p.py = p.y; });
+  return P;
+}
+function fxStep(run, dt) {
+  const g = run.g; let alive = 0;
+  for (const p of run.P) {
+    p.age += dt; if (p.age < 0) { alive++; continue; } if (p.age > p.life) continue; alive++;
+    const t = p.age / p.life; p.px = p.x; p.py = p.y;
+    if (p.t === 'smoke') { p.vx *= 1 - .9 * dt; p.vy *= 1 - .6 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; }
+    else if (p.t === 'spark') { p.vx *= 1 - 1.6 * dt; p.vy = p.vy * (1 - 1.6 * dt) + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+    else if (p.t === 'leaf') { p.vx *= 1 - 2.2 * dt; p.vy = p.vy * (1 - 2.2 * dt) + p.g * dt; p.x += (p.vx + Math.sin(p.age * 3 + p.ph) * 22 * run.k) * dt; p.y += p.vy * dt; p.rot += p.vr * dt * (1 - t * .5); }
+    else if (p.t === 'flame') { p.x += (p.vx + Math.sin(p.age * 14 + p.ph) * 14 * run.k) * dt; p.y += p.vy * dt; }
+    else if (p.t === 'ember') { p.vx *= 1 - .8 * dt; p.x += (p.vx + Math.sin(p.age * 9 + p.ph) * 18 * run.k) * dt; p.y += p.vy * dt; p.vy *= 1 - .5 * dt; }
+    else if (p.t === 'conf') { p.vx *= 1 - 2.4 * dt; p.vy = p.vy * (1 - 2.4 * dt) + p.g * dt * (p.vy > 0 ? .35 : 1); p.x += (p.vx + Math.sin(p.age * 4 + p.ph) * p.sway) * dt; p.y += p.vy * dt; p.rot += p.vr * dt; }
+    const x = run.x + p.x, y = run.y + p.y;
+    g.save();
+    if (p.t === 'smoke') {
+      const s = lerp(p.s, p.gs, Math.sqrt(t)), a = p.a * (t < .15 ? t / .15 : 1) * (1 - t);
+      g.globalAlpha = a; g.translate(x, y); g.rotate(p.rot); g.drawImage(fxSmoke(p.sh), -s, -s, s * 2, s * 2);
+    } else if (p.t === 'ring') {
+      const s = lerp(p.s, p.gs, 1 - Math.pow(1 - t, 3)); g.globalAlpha = p.a * (1 - t); g.strokeStyle = 'rgba(230,225,210,1)'; g.lineWidth = 3 * run.k * (1 - t) + .5; g.beginPath(); g.ellipse(x, y + 6 * run.k, s, s * .38, 0, 0, 7); g.stroke();
+    } else if (p.t === 'flash') {
+      const s = lerp(p.s, p.gs, t); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - t; g.drawImage(fxGlow(), x - s, y - s, s * 2, s * 2);
+      g.globalAlpha = (1 - t) * .8; g.fillStyle = '#ffd36a'; g.beginPath(); g.arc(x, y, s * .25, 0, 7); g.fill();
+    } else if (p.t === 'spark') {
+      const c = fireCol(Math.min(1, .15 + t * .8)); g.globalAlpha = 1 - t * t; g.lineCap = 'round';
+      const tx = run.x + p.px - (p.x - p.px) * 2.6, ty = run.y + p.py - (p.y - p.py) * 2.6;
+      g.strokeStyle = 'rgba(90,30,0,.45)'; g.lineWidth = p.w + 1.4; g.beginPath(); g.moveTo(tx, ty); g.lineTo(x, y); g.stroke();
+      g.strokeStyle = `rgb(${c})`; g.lineWidth = p.w; g.beginPath(); g.moveTo(tx, ty); g.lineTo(x, y); g.stroke();
+      g.fillStyle = '#fff6c8'; g.beginPath(); g.arc(x, y, p.w * .55, 0, 7); g.fill();
+      g.globalAlpha = (1 - t) * .5; g.drawImage(fxGlow(), x - p.w * 3, y - p.w * 3, p.w * 6, p.w * 6);
+    } else if (p.t === 'leaf') {
+      g.globalAlpha = t > .75 ? (1 - t) / .25 : 1; g.translate(x, y); g.rotate(p.rot); g.scale(Math.cos(p.age * p.fl + p.ph), 1); // gira en 3D
+      const s = p.s; g.fillStyle = p.col; g.strokeStyle = 'rgba(20,40,15,.75)'; g.lineWidth = .9;
+      g.beginPath(); g.moveTo(0, -s); g.bezierCurveTo(s * .62, -s * .55, s * .55, s * .45, 0, s); g.bezierCurveTo(-s * .55, s * .45, -s * .62, -s * .55, 0, -s); g.fill(); g.stroke();
+      g.strokeStyle = 'rgba(230,245,200,.55)'; g.beginPath(); g.moveTo(0, -s * .85); g.lineTo(0, s * 1.25); g.stroke();
+    } else if (p.t === 'flame') {
+      const c = fireCol(.08 + t * .92), s = p.s * (1 - t * .55); g.globalAlpha = (t < .1 ? t / .1 : 1) * (1 - t) * .85;
+      const gr = g.createRadialGradient(x, y + s * .35, 0, x, y + s * .2, s * 1.1); gr.addColorStop(0, `rgba(${c},1)`); gr.addColorStop(.55, `rgba(${c},.75)`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr;
+      const sw = Math.sin(p.age * 16 + p.ph) * s * .35; // lengua de llama que flamea
+      g.beginPath(); g.moveTo(x + sw, y - s * 1.7);
+      g.bezierCurveTo(x + s * .55, y - s * .6, x + s * .8, y + s * .2, x, y + s * .75);
+      g.bezierCurveTo(x - s * .8, y + s * .2, x - s * .55, y - s * .6, x + sw, y - s * 1.7); g.fill();
+    } else if (p.t === 'ember') {
+      const fl = .6 + .4 * Math.sin(p.age * 30 + p.ph); g.globalAlpha = (1 - t) * fl;
+      g.fillStyle = `rgb(${fireCol(.25 + t * .4)})`; g.beginPath(); g.arc(x, y, p.w, 0, 7); g.fill(); g.drawImage(fxGlow(), x - p.w * 4, y - p.w * 4, p.w * 8, p.w * 8);
+    } else if (p.t === 'conf') {
+      g.globalAlpha = t > .8 ? (1 - t) / .2 : 1; g.translate(x, y); g.rotate(p.rot); const f = Math.cos(p.age * p.fl + p.ph); g.scale(1, f);
+      g.fillStyle = p.col; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      g.fillStyle = f > 0 ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.18)'; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h / 3);
+    }
+    g.restore();
+  }
+  return alive;
+}
+function fxLoop(ts) {
+  const now = ts / 1000;
+  CFX.runs = CFX.runs.filter(run => {
+    const dt = Math.min(.05, now - (run.last || now)); run.last = now;
+    run.g.setTransform(run.dpr, 0, 0, run.dpr, 0, 0); run.g.clearRect(0, 0, run.cv.width, run.cv.height);
+    const alive = fxStep(run, dt);
+    if (!alive) { run.cv.remove(); return false; }
+    return true;
+  });
+  CFX.raf = CFX.runs.length ? requestAnimationFrame(fxLoop) : 0;
+}
+// lanza un efecto dentro de `box` (posicionado), centrado en (x, y) relativo a la caja
+function fxPlay(box, x, y, kind, k = 1) {
+  if (!box || !kind) return;
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) k *= .7;
+  const pad = 150 * k, cv = document.createElement('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = Math.round(pad * 2), H = Math.round(pad * 2);
+  cv.className = 'cfxcv'; cv.width = W * dpr; cv.height = H * dpr; cv.style.cssText = `position:absolute;left:${x - pad}px;top:${y - pad}px;width:${W}px;height:${H}px;pointer-events:none;z-index:28`;
+  box.appendChild(cv);
+  CFX.runs.push({ cv, g: cv.getContext('2d'), dpr, x: pad, y: pad, k, P: fxSpawn(kind, k), last: 0 });
+  if (!CFX.raf) CFX.raf = requestAnimationFrame(fxLoop);
+}
+function conqFx(c, kind) {
+  if (!kind || document.hidden) return;
+  const box = $('#mapbox'), node = document.querySelector(`#gnodes g.cn[data-c="${c}"] .tk`); if (!box || !node) return;
+  const br = box.getBoundingClientRect(), r = node.getBoundingClientRect();
+  fxPlay(box, r.left + r.width / 2 - br.left, r.top + r.height / 2 - br.top, kind, Math.max(1, Math.min(1.9, r.width / 22)));
+}
+// íconos dibujados para la pantalla de Personalizar
+const FX_ICON = {
+  '': '<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="12" fill="none" stroke="#8a7a55" stroke-width="2.4"/><path d="M12,28 L28,12" stroke="#8a7a55" stroke-width="2.4"/></svg>',
+  humo: '<svg viewBox="0 0 40 40" width="40" height="40"><g fill="#c9ccc8" stroke="#6b6f6b" stroke-width="1.2"><circle cx="14" cy="26" r="7"/><circle cx="24" cy="24" r="8"/><circle cx="19" cy="15" r="7.5"/><circle cx="27" cy="11" r="5"/></g><circle cx="17" cy="13" r="3" fill="#fff" opacity=".6"/></svg>',
+  chispas: '<svg viewBox="0 0 40 40" width="40" height="40"><g stroke-linecap="round" stroke-width="2.2">' + [0, 40, 80, 120, 160, 200, 240, 280, 320].map((a, i) => { const r = a * Math.PI / 180, l = i % 2 ? 11 : 16; return `<path d="M${20 + Math.cos(r) * 5},${20 + Math.sin(r) * 5} L${20 + Math.cos(r) * l},${20 + Math.sin(r) * l}" stroke="${i % 3 ? '#ffb02e' : '#ff6a1a'}"/>`; }).join('') + '</g><circle cx="20" cy="20" r="4.5" fill="#fff3b8"/></svg>',
+  hojas: '<svg viewBox="0 0 40 40" width="40" height="40"><g stroke="#20401a" stroke-width="1"><path d="M13,8 C21,11 21,21 13,25 C5,21 5,11 13,8Z" fill="#56a345" transform="rotate(-25 13 16)"/><path d="M27,14 C35,17 35,27 27,31 C19,27 19,17 27,14Z" fill="#3f8a3a" transform="rotate(30 27 22)"/><path d="M17,24 C23,26 23,33 17,36 C11,33 11,26 17,24Z" fill="#7cbf55" transform="rotate(-70 17 30)"/></g></svg>',
+  fuego: '<svg viewBox="0 0 40 40" width="40" height="40"><path d="M20,4 C24,12 31,15 30,25 C29,33 24,37 20,37 C14,37 9,32 10,25 C11,19 15,17 16,11 C18,15 18,18 20,19 C21,14 21,9 20,4Z" fill="#e8501c" stroke="#7a1f0c" stroke-width="1.2"/><path d="M20,17 C23,22 26,24 25,29 C24,33 22,35 20,35 C17,35 15,32 15,29 C15,25 18,24 20,17Z" fill="#ffb02e"/><path d="M20,25 C22,28 23,30 22,32 C21,34 19,34 18,32 C17,30 19,28 20,25Z" fill="#fff3b8"/></svg>',
+  confeti: '<svg viewBox="0 0 40 40" width="40" height="40">' + [[8, 10, '#e6b52c', 20], [26, 7, '#c8372d', -30], [31, 22, '#2f6fb8', 50], [12, 26, '#3b9a55', -15], [20, 17, '#b8338f', 70], [22, 31, '#ff8a3d', 10], [6, 19, '#2f6fb8', 40]].map(([x, y, c, r]) => `<rect x="${x}" y="${y}" width="4.5" height="8" rx="1" fill="${c}" transform="rotate(${r} ${x + 2} ${y + 4})"/>`).join('') + '</svg>',
+};
 
 /* ===================== Chat de la sala: texto, mensajes de voz y voz en vivo ===================== */
 const CHAT = { open: false, to: '', seen: 0, msgs: [], last: 0, rec: null, recT: 0, recTimer: 0, toastT: 0 };
