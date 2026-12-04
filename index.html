@@ -2709,7 +2709,7 @@ function renderMap() {
     out += `<g class="${cls.join(' ')}" data-c="${c}" transform="translate(${t.x},${t.y}) scale(${tkEff().toFixed(3)})" ${go ? 'tabindex="0" role="button"' : ''} aria-label="${esc(lab)}">
       <circle class="ring s" r="22"/><circle class="ring a" r="21"/><circle class="ring r" r="21"/><circle class="ring c" r="20"/><circle class="ring l" r="22"/>
       ${o >= 0 && G.P[o].sk && G.P[o].sk.f && G.P[o].sk.f !== 'clasica' && typeof fichaSVG === 'function' ? fichaSVG(G.P[o].sk.f, fill) : `<circle class="tk" r="16" fill="${fill}"/>`}
-      <text class="num" fill="${tx}">${o >= 0 ? G.arm[c] : '·'}</text>
+      <text class="num" fill="${tx}"${o >= 0 && G.P[o].sk && G.P[o].sk.f && typeof fichaNumAttr === 'function' ? fichaNumAttr(G.P[o].sk.f, fill) : ''}>${o >= 0 ? G.arm[c] : '·'}</text>
       <text class="nm" y="28">${esc(t.n)}</text>${G.rev && G.rev.blq ? `<circle class="blk" r="25"/><g class="blkl" transform="translate(-17,-16)"><rect x="-6" y="-2" width="12" height="9" rx="1.5" fill="#7a0f0f" stroke="#f4ead0" stroke-width="1.2"/><path d="M-3.5,-2 v-3 a3.5,3.5 0 0 1 7,0 v3" fill="none" stroke="#7a0f0f" stroke-width="2"/></g>` : ''}${G.mis && G.mis[c] > 0 ? `<g class="msb" transform="translate(16,-15)"><circle r="9"/><path d="M-5,2 L1,-4 L4,-5 L3,-2 L-3,4Z M-5,2 L-6,5 L-3,4" fill="#ff8a00"/><text x="5" y="6" style="font-size:9px">${G.mis[c]}</text></g>` : ''}${cls.includes('mtg') ? `<text class="mdmg" y="-24">−${misDmg(UI.sel, c)}</text>` : ''}
     </g>`;
   }
@@ -2782,7 +2782,7 @@ function renderPLeg() {
   const el = $('#pleg'); if (!el || !G) return;
   el.innerHTML = G.P.map(q => { const c = COLS[q.col], now = q.i === G.cur && G.phase !== 'over';
     const tok = q.sk && q.sk.f && q.sk.f !== 'clasica' && typeof fichaSVG === 'function' ? fichaSVG(q.sk.f, c.h) : `<circle class="tk" r="16" fill="${c.h}"/>`;
-    return `<span class="plg ${now ? 'now' : ''} ${q.alive ? '' : 'dead'}" style="--pc:${c.h}" ${NET.on && q.pid && !q.bot ? `data-pid="${esc(q.pid)}"` : ''} title="${esc(q.name)} · ${esc(c.n)} · ${cnt(q.i)} países"><svg viewBox="-27 -27 54 54" width="32" height="32" aria-hidden="true"><g class="cn">${tok}<text class="num" y="1" text-anchor="middle" style="font-size:18px" font-weight="700" fill="${c.tx}">${cnt(q.i)}</text></g></svg><span><b>${esc(q.name)}</b><small>${esc(c.n)}</small></span>${NET.on && q.pid && !q.bot ? '<i class="onld" title="en línea"></i>' : ''}</span>`; }).join('');
+    return `<span class="plg ${now ? 'now' : ''} ${q.alive ? '' : 'dead'}" style="--pc:${c.h}" ${NET.on && q.pid && !q.bot ? `data-pid="${esc(q.pid)}"` : ''} title="${esc(q.name)} · ${esc(c.n)} · ${cnt(q.i)} países"><svg viewBox="-30 -30 60 60" width="34" height="34" aria-hidden="true"><g class="cn">${tok}<text class="num" ${q.sk && q.sk.f && typeof fichaNumAttr === "function" && fichaNumAttr(q.sk.f, c.h) ? fichaNumAttr(q.sk.f, c.h) : 'y="1"'} text-anchor="middle" style="font-size:18px" font-weight="700" fill="${c.tx}">${cnt(q.i)}</text></g></svg><span><b>${esc(q.name)}</b><small>${esc(c.n)}</small></span>${NET.on && q.pid && !q.bot ? '<i class="onld" title="en línea"></i>' : ''}</span>`; }).join('');
   if (typeof presPaint === 'function') presPaint();
 }
 
@@ -3865,13 +3865,14 @@ function onRoom(snap) {
   const R = snap.val(); if (!R) return;
   NET.rpres = R.pres || {}; presPaint();
   NET.meta = R.meta || NET.meta; if (typeof chatSync === 'function') try { chatSync(R); } catch (e) { console.warn(e); } if (!PRES.on.room && NET.room) presSync();
-  NET.meta = R.meta || NET.meta;
+  NET.meta = R.meta || NET.meta; NET.rsk = R.sk || {};
+  if (NET.meta && NET.meta.seats) NET.meta.seats.forEach(s => { if (s && s.pid && NET.rsk[s.pid]) s.sk = NET.rsk[s.pid]; });
   if (R.fx && R.fx.t && R.fx.t !== NET.fxT) { const fresh = Date.now() - R.fx.t < 15000; NET.fxT = R.fx.t; if (fresh && R.fx.k === 'pitan' && typeof pitada === 'function') pitada(R.fx.by, true); }
   if (R.state && (R.ver || 0) > NET.ver) {
     const prev = G; const nG = JSON.parse(R.state); NET.ver = R.ver; NET.lastSent = R.state; NET.lastCur = nG.cur;
     const oldRoll = prev && prev.lastRoll ? JSON.stringify(prev.lastRoll) : '', newRoll = nG.lastRoll ? JSON.stringify(nG.lastRoll) : '';
     const oldMis = prev && prev.lastMis ? JSON.stringify(prev.lastMis) : '', newMis = nG.lastMis ? JSON.stringify(nG.lastMis) : '';
-    G = nG; fixOld(); if (!G.hist) G.hist = [];
+    G = nG; fixOld(); if (!G.hist) G.hist = []; skinOverlay();
     if ($('#game').hidden) { toGame(); }
     const show = () => { render(); netPump(); };
     if (prev && newMis && newMis !== oldMis && !UI.anim) { render(); animMis(G.lastMis).then(show); }
@@ -3880,6 +3881,26 @@ function onRoom(snap) {
     notifyTurn();
   } else if (!R.state && !$('#setup').hidden) renderLobby();
   if (R.quit && G) netApplyQuits(R.quit);
+  if (G && skinOverlay()) render();
+  skinPushMine();
+}
+/* Escudo y fichas en vivo: cada jugador publica su aspecto en rooms/CODE/sk/{pid} y todos lo aplican encima de la partida,
+   así un cambio en «Personalizar» se ve al instante, también en partidas ya empezadas. */
+function skinOverlay() {
+  const S = NET.rsk || {}; let ch = false;
+  if (G) G.P.forEach(p => { const v = p.pid && S[p.pid]; if (v && JSON.stringify(v) !== JSON.stringify(p.sk || null)) { p.sk = v; ch = true; } });
+  return ch;
+}
+function skinPushMine(force) {
+  if (!NET.room || !NET.fb || typeof mySkin !== 'function') return;
+  const sk = mySkin(); if (!sk) return;
+  const seat = (G && G.P.find(p => iAm(p.pid))) || ((NET.meta && NET.meta.seats) || []).find(s => s && iAm(s.pid));
+  if (!seat) return; const me = seat.pid;
+  const js = JSON.stringify(sk);
+  if (!force && JSON.stringify((NET.rsk || {})[me] || null) === js) return;
+  if (!force && NET.skSent === NET.room + js) return;
+  NET.skSent = NET.room + js;
+  NET.fb.set(rref(NET.room, 'sk/' + me), sk).catch(() => { });
 }
 /* Abandonos: quedan anotados en rooms/CODE/quit/{pid}, así no se pierden si alguien sube una jugada al mismo tiempo.
    Los aplica quien tiene el turno (o cualquiera si le toca a un bot o al que abandonó). */
@@ -4528,32 +4549,73 @@ function progLigaChamp(id, L) {
 }
 
 /* ---------- Dibujos: fichas, escudos ---------- */
-function leafPath(sc = 1) {
-  // chala de 7 hojitas
-  const L = [[-90, 15], [-55, 13], [-125, 13], [-22, 10], [-158, 10], [12, 6.5], [-192, 6.5]];
+/* Fichas del mapa: cada una deja una zona lisa del color del jugador para el número (centrada en FICHA_DY).
+   El volumen se hace con capas blancas y negras semitransparentes, sin degradados con id, para que funcionen en cualquier SVG. */
+const FINK = '#1d1a14', HI = 'rgba(255,255,255,.38)', SH = 'rgba(0,0,0,.22)';
+function starD(R, r, n, oy = 2) { let d = ''; for (let i = 0; i < 2 * n; i++) { const a = -Math.PI / 2 + i * Math.PI / n, q = i % 2 ? r : R; d += (i ? 'L' : 'M') + (Math.cos(a) * q).toFixed(1) + ',' + (Math.sin(a) * q + oy).toFixed(1); } return d + 'Z'; }
+function leafPath(sc = 1) { // chala: 7 folíolos largos y finos con borde aserrado, que salen del pie de la hoja
+  const L = [[-90, 32, .125], [-57, 27, .13], [-123, 27, .13], [-26, 20, .14], [-154, 20, .14], [8, 11.5, .16], [-188, 11.5, .16]];
   let d = '';
-  for (const [a, len] of L) {
-    const r = a * Math.PI / 180, ux = Math.cos(r), uy = Math.sin(r), px = -uy, py = ux, w = len * 0.5, bx = 0, by = 5;
-    const tx = bx + ux * len * sc, ty = by + uy * len * sc;
-    const m1x = bx + ux * len * .45 * sc + px * w, m1y = by + uy * len * .45 * sc + py * w, m2x = bx + ux * len * .45 * sc - px * w, m2y = by + uy * len * .45 * sc - py * w;
-    d += `M${bx},${by} Q${m1x.toFixed(1)},${m1y.toFixed(1)} ${tx.toFixed(1)},${ty.toFixed(1)} Q${m2x.toFixed(1)},${m2y.toFixed(1)} ${bx},${by}Z`;
+  for (const [a, len, wf] of L) {
+    const r = a * Math.PI / 180, ux = Math.cos(r), uy = Math.sin(r), px = -uy, py = ux, w = len * wf, bx = 0, by = 10, N = 7;
+    const pt = (t, s) => (bx + ux * len * t * sc + px * w * s * sc).toFixed(1) + ',' + (by + uy * len * t * sc + py * w * s * sc).toFixed(1);
+    const prof = t => Math.pow(Math.sin(Math.PI * Math.pow(t, .9)), .8);
+    let up = [], dn = [];
+    for (let i = 1; i < N * 2; i++) { const t = i / (N * 2), k = prof(t) * (i % 2 ? 1.25 : .75); up.push(pt(t, k)); dn.unshift(pt(t, -k)); }
+    d += `M${bx},${by}L${up.join('L')}L${pt(1, 0)}L${dn.join('L')}Z`;
   }
   return d;
 }
+const FICHA_DY = { mate: 4, calavera: -3, corona: 4, cogollo: 1, chala: -3, escudo: -1, estrella: 2 };
 const FICHA = {
   clasica: f => `<circle class="tk" r="16" fill="${f}"/>`,
-  escudo: f => `<path class="tk" d="M-15,-16 H15 V1 Q15,12 0,19 Q-15,12 -15,1 Z" fill="${f}"/>`,
-  estrella: f => `<path class="tk" d="${starD(19, 9.5, 5)}" fill="${f}"/>`,
-  chala: f => `<g><path d="M0,5 V20" stroke="#1d1a14" stroke-width="3"/><path class="tk" d="${leafPath(1.7)}" fill="${f}"/><path d="${leafPath(1.7)}" fill="${f}" stroke="none"/><circle r="8.5" cy="1" fill="${f}" stroke="none"/></g>`,
-  cogollo: f => `<g><path class="tk" d="M0,-20 C9,-15 15,-6 13,4 C12,12 6,17 0,19 C-6,17 -12,12 -13,4 C-15,-6 -9,-15 0,-20Z" fill="${f}"/><path d="M-8,-9 q3,-3 6,-1 M5,-11 q3,1 3,4 M-11,4 q2,-3 5,-2 M8,6 q2,-3 4,-1 M-4,13 q2,-2 4,0" stroke="#e8792b" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M-13,6 L-20,10 L-12,11Z M13,6 L20,10 L12,11Z" fill="${f}" stroke="#1d1a14" stroke-width="1.6"/></g>`,
-  mate: f => `<g><path d="M6,-14 L13,-25" stroke="#c9ccd0" stroke-width="3.2" stroke-linecap="round"/><path class="tk" d="M-10,-13 H10 Q17,-5 16,5 Q14,18 0,19 Q-14,18 -16,5 Q-17,-5 -10,-13Z" fill="${f}"/><path d="M-11,-12 H11" stroke="#1d1a14" stroke-width="2.4"/></g>`,
-  calavera: f => `<g><path class="tk" d="M0,-18 C11,-18 17,-10 17,-1 C17,6 13,9 11,11 V16 H-11 V11 C-13,9 -17,6 -17,-1 C-17,-10 -11,-18 0,-18Z" fill="${f}"/><circle cx="-7" cy="8" r="2.6" fill="#1d1a14" opacity=".8"/><circle cx="7" cy="8" r="2.6" fill="#1d1a14" opacity=".8"/><path d="M-4,16 V12 M0,16 V12 M4,16 V12" stroke="#1d1a14" stroke-width="1.4"/></g>`,
-  corona: f => `<path class="tk" d="M-17,15 L-17,-8 L-9,1 L0,-16 L9,1 L17,-8 L17,15 Z" fill="${f}"/>`,
-  faso: f => `<g transform="rotate(-35)"><path class="tk" d="M-22,-7 L19,-11 L19,11 L-22,7 Z" fill="${f}"/><path d="M19,-11 L25,-9 L25,9 L19,11Z" fill="#e8792b" stroke="#1d1a14" stroke-width="1.6"/><path d="M27,-6 q4,-6 0,-12 M29,0 q5,-8 1,-16" stroke="#9aa0a6" stroke-width="1.4" fill="none" opacity=".8"/></g>`,
+  escudo: f => `<g><path class="tk" d="M-16,-17 H16 V1 Q16,13 0,20 Q-16,13 -16,1 Z" fill="${f}"/>
+    <path d="M-12.5,-13.5 H12.5 V1 Q12.5,10.5 0,16.5 Q-12.5,10.5 -12.5,1 Z" fill="none" stroke="${HI}" stroke-width="1.6"/>
+    <path d="M-16,-17 H16 V-12 H-16Z" fill="${SH}"/></g>`,
+  estrella: f => `<g><path class="tk" d="${starD(22, 12.5, 5)}" fill="${f}"/>
+    <path d="M0,-20 L3.6,-9 L0,-5 L-3.6,-9Z" fill="${HI}"/><path d="M-20.9,-4.8 L-12,-1.9 L-14,1Z" fill="${HI}" opacity=".6"/></g>`,
+  chala: f => `<g><path d="M0,10 V26" stroke="${FINK}" stroke-width="2.6" stroke-linecap="round"/>
+    <path class="tk" d="${leafPath(1)}" fill="${f}" style="stroke-width:1.5;stroke-linejoin:round"/>
+    <path d="${leafPath(1)}" fill="${f}" stroke="none"/><circle cy="8" r="4.5" fill="${f}"/>
+    ${[[-90, 30], [-57, 25], [-123, 25], [-26, 18], [-154, 18], [8, 10], [-188, 10]].map(([a, l]) => { const r = a * Math.PI / 180; return `<path d="M${(Math.cos(r) * 3).toFixed(1)},${(10 + Math.sin(r) * 3).toFixed(1)} L${(Math.cos(r) * l).toFixed(1)},${(10 + Math.sin(r) * l).toFixed(1)}" stroke="${SH}" stroke-width="1" stroke-linecap="round"/>`; }).join('')}</g>`,
+  cogollo: f => `<g><path d="M-12,9 Q-22,10 -24,4 Q-17,4 -13,6 M12,9 Q22,10 24,4 Q17,4 13,6" fill="#3f8a3a" stroke="${FINK}" stroke-width="1.4"/>
+    <path class="tk" d="M0,-22 C10,-17 16,-8 15,3 C14,12 8,18 0,21 C-8,18 -14,12 -15,3 C-16,-8 -10,-17 0,-22Z" fill="${f}"/>
+    <path d="M-6,-17 C-11,-12 -13,-5 -12,1" stroke="${HI}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <path d="M-1,-21 q2,-4 5,-3 M-13,-6 q-4,-1 -5,-4 M13,-5 q4,-1 5,-4 M-12,13 q-3,2 -6,1 M12,13 q3,2 6,1 M0,21 q1,3 4,3" stroke="#e8792b" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+    <circle cx="9" cy="-12" r="1.1" fill="#fff" opacity=".8"/><circle cx="-9" cy="15" r="1" fill="#fff" opacity=".7"/><circle cx="12" cy="9" r="1" fill="#fff" opacity=".7"/></g>`,
+  mate: f => `<g>
+    <path d="M5,-13 L13.5,-27" stroke="${FINK}" stroke-width="4.6" stroke-linecap="round"/>
+    <path d="M5,-13 L13.5,-27" stroke="#c9ccd0" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M8.6,-19 l2.6,1.6" stroke="#8b9096" stroke-width="2.6" stroke-linecap="round"/>
+    <path class="tk" d="M-12,-12 C-19,-7 -21,3 -18,10 C-15,18 -7,22 0,22 C7,22 15,18 18,10 C21,3 19,-7 12,-12 Z" fill="${f}"/>
+    <path d="M-14,-6 C-17,0 -17,7 -14,12" stroke="${HI}" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M-15,14 C-8,21 8,21 15,14 C9,23 -9,23 -15,14Z" fill="${SH}"/>
+    <path d="M-13,-15 H13 L12,-9 H-12 Z" fill="#c9ccd0" stroke="${FINK}" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M-12,-12.6 H12" stroke="#f4f5f6" stroke-width="1.4" opacity=".95"/><path d="M-12.4,-10.4 H12.4" stroke="#7d8186" stroke-width="1"/><path d="M-9,-14.6 v4.6" stroke="#fff" stroke-width="1.6" opacity=".8"/>
+    <ellipse cy="-15" rx="12.6" ry="3.2" fill="#5f7a2e" stroke="${FINK}" stroke-width="1.4"/>
+    <path d="M-8,-15.6 l1.5,.8 M-3,-14.2 l1.6,-.6 M3,-16 l1.4,.9 M7,-14.6 l1.5,-.5" stroke="#b9c76a" stroke-width="1.1" stroke-linecap="round"/>
+    <path d="M5,-13 L7.4,-17" stroke="#c9ccd0" stroke-width="2.8" stroke-linecap="round"/></g>`,
+  calavera: f => `<g><path class="tk" d="M0,-21 C12,-21 19,-12 19,-2 C19,5 15,9 12,11 V17 Q12,20 9,20 H-9 Q-12,20 -12,17 V11 C-15,9 -19,5 -19,-2 C-19,-12 -12,-21 0,-21Z" fill="${f}"/>
+    <path d="M-12,-15 C-15,-11 -16,-6 -15,-1" stroke="${HI}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <path d="M-10.5,10 a3.6,3.2 0 1,0 7,0 a3.6,3.2 0 1,0 -7,0Z M3.5,10 a3.6,3.2 0 1,0 7,0 a3.6,3.2 0 1,0 -7,0Z" fill="${FINK}" opacity=".85"/>
+    <path d="M-1.6,15.5 L0,13 L1.6,15.5Z" fill="${FINK}" opacity=".85"/>
+    <path d="M-6,20 V17 M-2,20 V17 M2,20 V17 M6,20 V17" stroke="${FINK}" stroke-width="1.3" opacity=".8"/></g>`,
+  corona: f => `<g><path class="tk" d="M-19,18 L-19,-6 L-11,-1 L-6,-15 L0,-4 L6,-15 L11,-1 L19,-6 L19,18 Z" fill="${f}"/>
+    <path d="M-19,13 H19 V18 H-19Z" fill="${SH}"/><path d="M-16,-2 V11" stroke="${HI}" stroke-width="2.4" stroke-linecap="round"/>
+    ${[[-19, -6], [-6, -15], [6, -15], [19, -6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#e6b52c" stroke="${FINK}" stroke-width="1.3"/>`).join('')}
+    <circle cx="0" cy="-5" r="2.4" fill="#d6455a" stroke="${FINK}" stroke-width="1.1"/></g>`,
+  faso: f => `<g transform="rotate(-18)"><path class="tk" d="M-24,-10 L18,-12 L18,12 L-24,10 Z" fill="${f}"/>
+    <path d="M-24,-10 L-18,-10.3 L-18,10.3 L-24,10Z" fill="#e9dcb5" stroke="${FINK}" stroke-width="1.4"/>
+    <path d="M-21,-7 V7" stroke="${SH}" stroke-width="1"/>
+    <path d="M-16,-8.5 L16,-10" stroke="${HI}" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M18,-12 L25,-10 L25,10 L18,12Z" fill="#e8792b" stroke="${FINK}" stroke-width="1.6"/>
+    <path d="M25,-10 L27,-6 L25.5,0 L27,6 L25,10" fill="#f6c34a" stroke="none" opacity=".9"/>
+    <path d="M29,-4 q5,-7 1,-13 M31,2 q6,-9 2,-18" stroke="#9aa0a6" stroke-width="1.5" fill="none" opacity=".8"/></g>`,
 };
-function starD(R, r, n) { let d = ''; for (let i = 0; i < 2 * n; i++) { const a = -Math.PI / 2 + i * Math.PI / n, q = i % 2 ? r : R; d += (i ? 'L' : 'M') + (Math.cos(a) * q).toFixed(1) + ',' + (Math.sin(a) * q + 2).toFixed(1); } return d + 'Z'; }
+const FICHA_HALO = { chala: 1 }; // el número lleva un contorno del color de la ficha para leerse sobre los folíolos
 function fichaSVG(id, fill) { return (FICHA[id] || FICHA.clasica)(fill); }
-function fichaIcon(id, col, size = 44) { const c = COLS[col] || COLS[0]; return `<svg viewBox="-27 -27 54 54" width="${size}" height="${size}" class="ficon">${fichaSVG(id, c.h).replace(/class="tk"/g, 'class="tk" stroke="#1d1a14" stroke-width="2.2"')}<text y="5" text-anchor="middle" font-size="14" font-weight="700" fill="${c.tx}">7</text></svg>`; }
+function fichaNumAttr(id, fill) { const dy = FICHA_DY[id] || 0; return (dy ? ` y="${dy}"` : '') + (FICHA_HALO[id] ? ` stroke="${fill}" stroke-width="5" paint-order="stroke" stroke-linejoin="round"` : ''); }
+function fichaIcon(id, col, size = 44) { const c = COLS[col] || COLS[0]; return `<svg viewBox="-30 -30 60 60" width="${size}" height="${size}" class="ficon">${fichaSVG(id, c.h).replace(/class="tk"/g, 'class="tk" stroke="#1d1a14" stroke-width="2.2"')}<text text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="700" fill="${c.tx}"${fichaNumAttr(id, c.h) || ' y="0"'}>7</text></svg>`; }
 function escSVG(code, size = 22) {
   if (!code) return '';
   const [pat, a, b] = code.split(':'), A = ESC_COL[+a] || '#c8102e', B = ESC_COL[+b] || '#ffffff';
@@ -4712,6 +4774,12 @@ Object.assign(ACTS, {
 });
 // las ligas guardan tu aspecto para armar las mesas
 function syncLigaSkins() {
+  // partida local abierta: se actualiza tu lugar ya mismo
+  if (G && !NET.on && NET.user) { const p = G.P.find(q => q.pid === NET.user.uid); if (p) { p.sk = mySkin(); try { save(); } catch (e) { } } }
+  // sala en línea abierta: se publica para todos
+  if (typeof skinPushMine === 'function') skinPushMine(true);
+  // salas en línea guardadas que no están abiertas
+  if (NET.db && typeof myRooms === 'function') myRooms().forEach(r => { if (r.code !== NET.room) NET.fb.get(rref(r.code, 'meta/seats')).then(s => { const st = (s.val() || []).find(x => x && iAm(x.pid)); if (st) NET.fb.set(rref(r.code, 'sk/' + st.pid), mySkin()).catch(() => { }); }).catch(() => { }); });
   if (!progOn() || !NET.db) return;
   clearTimeout(UI.lsT);
   UI.lsT = setTimeout(async () => {
