@@ -2992,7 +2992,7 @@ function sideHTML() {
     <button class="btn alt sm" data-act="cont">Continentes</button></div></div>`;
   const plist = `<div class="card"><h4>Jugadores</h4>
     <div class="plh"><span></span><span></span><span title="Países">Paí</span><span title="Ejércitos">Ejé</span><span title="Tarjetas">Tar</span></div>
-    <div class="plist">${G.P.map(q => `<div class="pl ${q.i === G.cur && G.phase !== 'over' ? 'me' : ''} ${q.alive ? '' : 'dead'}" style="--pc:${COLS[q.col].h}" ${NET.on && q.pid && !q.bot ? `data-pid="${esc(q.pid)}"` : ''}>${pdot(q)}<span><span class="cchip" style="background:${COLS[q.col].h};color:${COLS[q.col].tx}">${esc(COLS[q.col].n)}</span>${q.sk && q.sk.esc && typeof escSVG === 'function' ? escSVG(q.sk.esc, 14) : ''}${esc(q.name)}${q.sk && q.sk.lv ? ' <small class="plv">Nv ' + q.sk.lv + '</small>' : ''}${q.sk && q.sk.t ? '<small class="ttl">«' + esc(q.sk.t) + '»</small>' : ''}${q.bot ? ' <small>(bot · ' + BOT_NAMES[q.dlvl || 3] + ')</small>' : ''}${NET.on && q.pid && !q.bot ? ONLB : ''}${G.claim && G.claim[q.i] && q.alive && G.phase === 'play' && winWhy(q.i) ? ' <span class="aim" style="background:#1f8a3b">⚑ cumple</span>' : ''}${q.alive && G.P.some(b => b.bot && b.alive && b.watch === q.i) ? ' <span class="aim" title="Los bots ven que va muy bien y lo están frenando">en la mira</span>' : ''}</span><span class="n">${cnt(q.i)}</span><span class="n">${armiesOf(q.i)}</span><span class="n">${q.cards.length}</span></div>`).join('')}</div>
+    <div class="plist">${G.P.map(q => `<div class="pl ${q.i === G.cur && G.phase !== 'over' ? 'me' : ''} ${q.alive ? '' : 'dead'}" style="--pc:${COLS[q.col].h}" ${NET.on && q.pid && !q.bot ? `data-pid="${esc(q.pid)}"` : ''}>${pdot(q)}<span><span class="cchip" style="background:${COLS[q.col].h};color:${COLS[q.col].tx}">${esc(COLS[q.col].n)}</span>${q.sk && q.sk.esc && typeof escSVG === 'function' ? escSVG(q.sk.esc, 26) : ''}${esc(q.name)}${q.sk && q.sk.lv ? ' <small class="plv">Nv ' + q.sk.lv + '</small>' : ''}${q.sk && q.sk.t ? '<small class="ttl">«' + esc(q.sk.t) + '»</small>' : ''}${q.bot ? ' <small>(bot · ' + BOT_NAMES[q.dlvl || 3] + ')</small>' : ''}${NET.on && q.pid && !q.bot ? ONLB : ''}${G.claim && G.claim[q.i] && q.alive && G.phase === 'play' && winWhy(q.i) ? ' <span class="aim" style="background:#1f8a3b">⚑ cumple</span>' : ''}${q.alive && G.P.some(b => b.bot && b.alive && b.watch === q.i) ? ' <span class="aim" title="Los bots ven que va muy bien y lo están frenando">en la mira</span>' : ''}</span><span class="n">${cnt(q.i)}</span><span class="n">${armiesOf(q.i)}</span><span class="n">${q.cards.length}</span></div>`).join('')}</div>
     <div class="rl" style="margin-top:6px">Meta común: ${G.mode === 'short' ? '50 países' : CMN() + ' países'}${G.mode === 'full' ? ' · objetivo secreto' : ''}.</div></div>`;
   const hv = UI.hview || 'plays';
   const logc = `<div class="card wide"><div class="hhead"><h4>${hv === 'plays' ? 'Jugada a jugada' : 'Bitácora'}</h4><div class="htabs"><button class="chip ${hv === 'plays' ? 'on' : ''}" data-act="hview" data-v="plays">Jugadas</button><button class="chip ${hv === 'log' ? 'on' : ''}" data-act="hview" data-v="log">Bitácora</button></div></div>
@@ -4345,7 +4345,7 @@ async function renderLiga() {
   const M = L.members || {}, nm = uid => M[uid] ? M[uid].name : 'Bot';
   const face = uid => M[uid] ? (M[uid].hero && !ED_CL ? heroCard(HERO(M[uid].hero), 'xs') : (M[uid].photo ? `<img class="lgph" src="${esc(M[uid].photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="lgph lgini">${esc((M[uid].name || '?')[0].toUpperCase())}</span>`)) : '<span class="lgbot">🤖</span>';
   const tabla = ligaTabla(L);
-  const esn = uid => (M[uid] && M[uid].sk && M[uid].sk.esc && typeof escSVG === 'function' ? escSVG(M[uid].sk.esc, 14) + ' ' : '') + esc(nm(uid));
+  const esn = uid => (M[uid] && M[uid].sk && M[uid].sk.esc && typeof escSVG === 'function' ? escSVG(M[uid].sk.esc, 22) + ' ' : '') + esc(nm(uid));
   if (L.status === 'terminada' && typeof progLigaChamp === 'function') progLigaChamp(id, L);
   $('#setup').hidden = false; $('#game').hidden = true; $('#hNew').hidden = true;
   const fechas = arrOf(L.fechas).map((f, fi) => `<div class="lgfecha"><h4>Fecha ${fi + 1}</h4>${arrOf(f.mesas).map((m, mi) => {
@@ -4737,7 +4737,7 @@ function escSVG(code, size = 22) {
   // solo escudos de clubes: los escudos armados de antes ya no se muestran
   if (!code.startsWith('club:')) return '';
   const cl = typeof CLUB === 'function' && CLUB(code.slice(5)); if (!cl) return '';
-  return `<img class="escimg" src="${cl.img}" alt="${esc(cl.n)}" title="${esc(cl.n)}" width="${size}" height="${size}" style="width:${size}px;height:${size}px;object-fit:contain;vertical-align:middle">`;
+  return `<img class="escimg" src="${cl.img}" alt="${esc(cl.n)}" title="${esc(cl.n)}" width="${size}" height="${size}" style="width:${size}px;height:${size}px;object-fit:contain;vertical-align:middle;margin:-4px 5px -4px 0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))">`;
   const [pat, a, b] = code.split(':'), A = ESC_COL[+a] || '#c8102e', B = ESC_COL[+b] || '#ffffff';
   const sh = 'M2,2 H38 V22 Q38,38 20,46 Q2,38 2,22 Z', id = 'e' + Math.random().toString(36).slice(2, 7);
   let inner = '';
