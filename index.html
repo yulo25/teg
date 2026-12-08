@@ -76,6 +76,9 @@ header.top .btn:hover{background:#2a3b4a}
 #mapbox{background:#8fb1b8;border:3px double var(--ink);border-radius:4px;box-shadow:0 10px 36px rgba(0,0,0,.45);overflow:hidden;position:relative}
 svg#map{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none}
 .tr{stroke:none}
+.stpbox{pointer-events:auto}.stpbg{fill:#f4ead0;stroke:#1e140a;stroke-width:2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+.stpb{cursor:pointer}.stpb circle{fill:#c8372d;stroke:#1e140a;stroke-width:1.5}.stpb path{stroke:#fff;stroke-width:2.6;stroke-linecap:round;fill:none}
+.stpb.off{pointer-events:none;opacity:.35}.stpb:hover circle{fill:#e0473b}.stpn{font:700 15px Georgia,serif;fill:#1e140a;text-anchor:middle;pointer-events:none}
 .bd1{fill:none;stroke:#f6ecd2;stroke-width:7.5;stroke-linejoin:round;opacity:.85;pointer-events:none}
 .bd2{fill:none;stroke:#1e140a;stroke-width:3.4;stroke-linejoin:round;pointer-events:none}
 .tr.go{cursor:pointer}
@@ -971,6 +974,16 @@ function undoPlace() {
   if (e.f === 'pool') G.pool++; else if (e.f === 'free') G.free++; else G.bonus[e.f]++;
   return true;
 }
+function undoPlaceAt(c) { // saca el último ejército puesto en ese país, sin tocar los demás
+  let i = -1; for (let k = G.placed.length - 1; k >= 0; k--) if (G.placed[k].c === c && G.placed[k].f !== 'mis') { i = k; break; }
+  if (i < 0) return false;
+  const [ev] = G.placed.splice(i, 1);
+  G.arm[c]--; hrec({ k: 'pl', c, n: -1 });
+  if (ev.f === 'pool') G.pool++; else if (ev.f === 'free') G.free++; else G.bonus[ev.f]++;
+  return true;
+}
+function undoPlaceAll() { let n = 0; while (G.placed.length && undoPlace()) n++; return n > 0; }
+const placedAt = c => G.placed.filter(e => e.c === c && e.f !== 'mis').length;
 function confirmPlace() {
   if (G.pool > 0) return false;
   G.placed = [];
@@ -2739,6 +2752,18 @@ function renderMap() {
     </g>`;
   }
   $('#gcells').innerHTML = Object.keys(cellsM).map(m => `<g clip-path="url(#cp-${m})">${cellsM[m].join('')}</g>`).join('');
+  const placing = hum && (['place1', 'place2', 'placeShort'].includes(G.phase) || (G.phase === 'play' && G.step === 'incorp' && !UI.misBuild));
+  if (!placing) UI.stp = -1;
+  if (placing && UI.stp >= 0 && G.own[UI.stp] === G.cur) { // cartelito − n + sobre el país
+    const t = CT[UI.stp], n = placedAt(UI.stp), left = ['place1', 'place2', 'placeShort'].includes(G.phase) ? G.pool : incorpLeft();
+    let k = 1; try { const m = document.getElementById('gnodes').getScreenCTM(); if (m && m.a) k = m.a; } catch (e) { }
+    const sc = Math.max(tkEff(), 1.15 / k); // en el celu, botones de buen tamaño para el dedo
+    out += `<g class="stpbox" transform="translate(${t.x},${t.y - 22 * tkEff() - 18 * sc}) scale(${sc.toFixed(3)})">
+      <rect x="-46" y="-15" width="92" height="30" rx="15" class="stpbg"/>
+      <g class="stpb ${n ? '' : 'off'}" data-act="stpm" data-c="${UI.stp}"><circle cx="-31" r="12"/><path d="M-36,0 H-26"/></g>
+      <text class="stpn" y="5">+${n}</text>
+      <g class="stpb ${left > 0 ? '' : 'off'}" data-act="stpp" data-c="${UI.stp}"><circle cx="31" r="12"/><path d="M26,0 H36 M31,-5 V5"/></g></g>`;
+  }
   $('#gnodes').innerHTML = out; UI.tke = tkEff();
   $('#mapbox').classList.toggle('small', TKS > 1);
   const s0 = (hum && G.phase === 'play' && G.step === 'act' && !G.pend) ? UI.sel : -1, rg = UI.stage === 'reg';
@@ -2937,12 +2962,12 @@ function sideHTML() {
   if (hum) {
     if (['place1', 'place2', 'placeShort'].includes(G.phase)) {
       pools = `<div class="pools"><span class="chip on">Por colocar: ${G.pool}</span></div>`;
-      acts = `<button class="btn alt" data-act="undo" ${G.placed.length ? '' : 'disabled'}>Deshacer</button><button class="btn red" data-act="confirmplace" ${G.pool > 0 ? 'disabled' : ''}>Confirmar</button>`;
+      acts = `<button class="btn alt" data-act="undo" ${G.placed.length ? '' : 'disabled'}>Deshacer</button><button class="btn alt" data-act="undoall" ${G.placed.length > 1 ? '' : 'disabled'}>Borrar todo</button><button class="btn red" data-act="confirmplace" ${G.pool > 0 ? 'disabled' : ''}>Confirmar</button>`;
     } else if (G.phase === 'play' && G.step === 'incorp') {
       const anyMis = G.rev && G.rev.mis && G.own.some((o, c) => canBuildMis(c));
       pools = `<div class="pools"><span class="chip ${G.free ? 'on' : ''}">${G.xinc ? 'Refuerzos extras' : 'Libres'}: ${G.free}</span>${CK.filter(k => G.bonus[k] !== undefined).map(k => `<span class="chip ${G.bonus[k] ? 'on' : ''}">${CONTS[k].n}: ${G.bonus[k]}</span>`).join('')}</div>`
         + (G.rev && G.rev.mis ? `<div class="mbtn"><button class="btn mis ${UI.misBuild ? 'on' : ''}" data-act="misb" ${anyMis || UI.misBuild ? '' : 'disabled'}>${UI.misBuild ? 'Tocá un país (7+ ejércitos)' : 'Armar misil (6 ejércitos)'}</button></div>` : '');
-      acts = `<button class="btn alt" data-act="undo" ${G.placed.length ? '' : 'disabled'}>Deshacer</button>
+      acts = `<button class="btn alt" data-act="undo" ${G.placed.length ? '' : 'disabled'}>Deshacer</button><button class="btn alt" data-act="undoall" ${G.placed.length > 1 ? '' : 'disabled'}>Borrar todo</button>
         ${G.xinc ? '' : `<button class="btn alt" data-act="cards" ${findTrade(p) ? '' : 'disabled'}>Canjear tarjetas</button>`}
         <button class="btn red" data-act="finishincorp" ${(incorpLeft() > 0 || mustTrade(p)) ? 'disabled' : ''}>${G.xinc ? 'Listo, a atacar' : G.rmode ? 'Terminar incorporación y pasar' : 'Terminar incorporación'}</button>`;
     } else if (G.phase === 'play' && G.step === 'act') {
@@ -3294,7 +3319,7 @@ function onCountry(c, shift) {
   if (['place1', 'place2', 'placeShort'].includes(G.phase) || (G.phase === 'play' && G.step === 'incorp')) {
     let k = shift ? 5 : 1, did = false;
     while (k-- > 0 && place(c)) did = true;
-    if (did) after(); return;
+    if (did || placedAt(c)) { UI.stp = c; after(); } return;
   }
   if (G.phase === 'play' && G.step === 'act') {
     const s = UI.sel;
@@ -3451,6 +3476,9 @@ const ACTS = {
   resume() { const s = loadSave(); if (!s) return; G = s; if (typeof retoReg === 'function') retoReg(G); fixOld(); if (!G.hist) G.hist = []; UI.wonShown = false; UI.sel = -1; UI.atk = null; UI.ack = -1; toGame(); after(); },
   ack() { UI.ack = G.cur; renderPass(); },
   undo() { if (undoPlace()) after(); },
+  undoall() { if (undoPlaceAll()) { UI.stp = -1; after(); } },
+  stpm(d) { if (undoPlaceAt(+d.c)) after(); },
+  stpp(d) { if (place(+d.c)) after(); },
   confirmplace() { if (confirmPlace()) { UI.sel = -1; after(); } },
   finishincorp() { if (finishIncorp()) after(); },
   endact() {
