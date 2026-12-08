@@ -3330,7 +3330,7 @@ function onCountry(c, shift) {
     const reg = UI.stage === 'reg';
     if (s >= 0 && c !== s && UI.misAim && !reg && canMis(s, c)) {
       const m = fireMis(s, c); UI.misAim = false; UI.atk = null;
-      render(); animMis(m).then(() => { if (!(G.mis[s] > 0) && G.arm[s] < 2) UI.sel = -1; after(); }); return;
+      if (NET.on) netPush(true); render(); animMis(m).then(() => { if (!(G.mis[s] > 0) && G.arm[s] < 2) UI.sel = -1; after(); }); return;
     }
     if (s >= 0 && c !== s && UI.misMove && reg && canMoveMis(s, c)) { moveMis(s, c); UI.misMove = false; UI.sel = -1; after(); return; }
     if (s >= 0 && c !== s && ADJ[s].includes(c)) {
@@ -3422,6 +3422,7 @@ function doRoll(all) {
   let r = null, guard = 0; G.rolls = [];
   do { r = attack(a.from, a.to); if (!r || G.pend) break; guard++; } while (all && G.arm[a.from] >= 2 && guard < 200);
   const rolls = G.rolls; G.rolls = null;
+  if (NET.on && rolls.length) netPush(true); // la jugada sale ya, sin esperar la animación
   playDuel(rolls, all && rolls.length > 3).then(() => {
     if (G.pend) { UI.atk = null; render(); openOccupy(); return; }
     if (G.arm[a.from] < 2 || !canAttack(a.from, a.to)) { UI.atk = null; if (G.arm[a.from] < 2) UI.sel = -1; }
@@ -3990,12 +3991,13 @@ function netPush(now) {
   if (!NET.on || !G || !NET.db) return;
   clearTimeout(NET.pushT);
   const go = () => {
+    if (!NET.on || !G || !NET.db) return;
     if (G.cur !== NET.lastCur) { NET.lastCur = G.cur; G.turnT = Date.now(); G.P.forEach(p => { if (p.afk && p.i !== G.cur) p.afk = false; }); }
     const s = packG(); if (s === NET.lastSent) return;
     NET.lastSent = s; NET.ver++;
     NET.fb.update(rref(NET.room), { state: s, ver: NET.ver, t: Date.now(), cur: G.cur, phase: G.phase, winner: G.winner }).catch(e => console.warn('red', e));
   };
-  if (now) go(); else NET.pushT = setTimeout(go, 450);
+  if (now) go(); else NET.pushT = setTimeout(go, 40);
 }
 function iAmSeat(i) { return NET.on && G && G.P[i] && iAm(G.P[i].pid); }
 function mySeat() { if (!NET.on || !G) return -1; const i = G.P.findIndex(p => iAm(p.pid)); return i; }
