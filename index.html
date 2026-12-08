@@ -3737,6 +3737,7 @@ const LVNAME = l => BOT_NAMES[l];
 const starHTML = n => [0, 1, 2].map(k => `<i class="${k < n ? 'on' : ''}">★</i>`).join('');
 function chUnlocked(st, i) { return i === 0 || st.ch[i - 1].won; }
 
+function storySaved() { const g = loadSave(); return g && g.story && g.phase && g.phase !== 'over' ? g : null; }
 function renderStory() {
   const st = storyLoad();
   $('#game').hidden = true; $('#hNew').hidden = true; $('#setup').hidden = false;
@@ -3747,13 +3748,14 @@ function renderStory() {
       <div class="startrow"><button class="btn red big" data-act="stnew">Elegir mi héroe y empezar</button><button class="btn alt" data-act="stback">Volver a partida libre</button></div></div>`;
     return;
   }
-  const me = HERO(st.hero), stars = st.ch.reduce((s, c) => s + c.stars, 0), cur = st.ch.findIndex(c => !c.won);
+  const me = HERO(st.hero), stars = st.ch.reduce((s, c) => s + c.stars, 0), cur = st.ch.findIndex(c => !c.won), sv = storySaved();
   $('#setup').innerHTML = `<div class="sheet story">
     <div class="sthead">${heroCard(me, 'md', st.col)}<div><h2>La Campaña de los Ocho</h2>
       <p class="sub">${esc(me.name)}, ${esc(me.title)}, con el ejército <b>${esc(COLS[st.col].n.toLowerCase())}</b>.</p>
       <div class="ststat"><span class="stars big"><i class="on">★</i></span> <b>${stars}</b> de 24 estrellas · ${st.ch.filter(c => c.won).length} de 8 capítulos</div>
       ${st.done ? '<p class="stdone">¡Campaña completa! Podés volver a jugar cualquier capítulo para mejorar tus estrellas.</p>' : ''}
       <div class="mbtn"><button class="btn alt sm" data-act="streset">Empezar otra campaña</button><button class="btn alt sm" data-act="stback">Partida libre</button></div></div></div>
+    ${sv ? `<button class="mcont stcont" data-act="resume"><b>▶ Continuar el capítulo ${sv.story.ch + 1}: ${esc(CHAPTERS[sv.story.ch].t)}</b><span>Seguís donde lo dejaste · turno ${sv.turnNo}</span></button>` : ''}
     <ol class="stpath">${CHAPTERS.map((C, i) => {
       const b = HERO(bossOf(st, i)), s = st.ch[i], open = chUnlocked(st, i), now = i === cur;
       return `<li class="stch ${s.won ? 'won' : ''} ${open ? '' : 'locked'} ${now ? 'now' : ''}">
@@ -3762,13 +3764,13 @@ function renderStory() {
           <span class="stface">${open ? heroCard(b, 'sm', null) : '<span class="lockf">?</span>'}</span>
           <span class="stt"><b>${esc(C.t)}</b><small>${open ? `vs ${esc(b.name)} · ${C.riv} rivales · ${LVNAME(C.lv)}${C.bl !== C.lv ? ' + jefe ' + LVNAME(C.bl) : ''}` : 'Bloqueado'}</small>
           <span class="strev">${Object.keys(C.rev).length ? Object.keys(C.rev).map(k => `<em>${esc(REV_RULES[k].n)}</em>`).join('') : '<em class="cl">Reglamento clásico</em>'}</span></span>
-          <span class="stars">${starHTML(s.stars)}</span>${s.tries ? `<span class="sttry">${s.tries} intento${s.tries > 1 ? 's' : ''}</span>` : ''}
+          <span class="stars">${starHTML(s.stars)}</span>${sv && sv.story.ch === i ? '<span class="sttry stnow">En curso</span>' : ''}${s.tries ? `<span class="sttry">${s.tries} intento${s.tries > 1 ? 's' : ''}</span>` : ''}
         </button></li>`;
     }).join('')}</ol>
     <p class="note">Estrellas: ★★★ si ganás el capítulo al primer intento, ★★ al segundo, ★ después. Si perdés, reintentás el capítulo las veces que quieras. Las partidas se juegan con el reglamento completo (objetivo secreto o 30 países).</p></div>`;
 }
 function openChapter(i) {
-  const st = storyLoad(), C = CHAPTERS[i], b = HERO(bossOf(st, i));
+  const sv = storySaved(), st = storyLoad(), C = CHAPTERS[i], b = HERO(bossOf(st, i));
   const txt = esc(C.intro).replace('{B}', `<b>${esc(b.name)}, ${esc(b.title)}</b>`);
   openModal(`<div class="hcol stbrief">${heroCard(b, 'lg', null, 'enter')}<div>
     <small class="stkick">Capítulo ${i + 1} de 8</small><h2>${esc(C.t)}</h2>
@@ -3777,7 +3779,10 @@ function openChapter(i) {
       <li><b>Reglas:</b> ${Object.keys(C.rev).length ? Object.keys(C.rev).map(k => esc(REV_RULES[k].n)).join(', ') : 'reglamento clásico'}</li>
       <li><b>Para ganar:</b> cumplí tu objetivo secreto o llegá a 30 países, y mantenelo hasta que termine la ronda.</li></ul>
     <p class="note">${esc(C.tip)}</p>
-    <div class="actions"><button class="btn alt" data-act="closemodal">Volver</button><button class="btn red" data-act="stgo" data-i="${i}">¡A la batalla!</button></div></div></div>`, true);
+    ${sv && sv.story.ch !== i ? `<p class="note stwarn">Tenés en curso el capítulo ${sv.story.ch + 1}. Si empezás este, esa partida se pierde.</p>` : ''}
+    <div class="actions"><button class="btn alt" data-act="closemodal">Volver</button>${sv && sv.story.ch === i
+      ? `<button class="btn alt" data-act="stgo" data-i="${i}">Empezar de nuevo</button><button class="btn red" data-act="stresume">▶ Continuar partida</button>`
+      : `<button class="btn red" data-act="stgo" data-i="${i}">¡A la batalla!</button>`}</div></div></div>`, true);
 }
 function startChapter(i) {
   const st = storyLoad(), C = CHAPTERS[i], boss = bossOf(st, i);
@@ -3848,6 +3853,7 @@ Object.assign(ACTS, {
   stok() { storyNew(UI.hp.h, UI.hp.col); closeModal(); renderStory(); },
   stch(d) { openChapter(+d.i); },
   stgo(d) { startChapter(+d.i); },
+  stresume() { closeModal(); ACTS.resume(); },
   ststory() { clearTimeout(UI.bt); closeModal(); closeDock(); if (G && G.phase !== 'over') { /* abandono */ } G = null; clearSave(); renderStory(); },
   stretry() { const i = G.story.ch; clearTimeout(UI.bt); closeModal(); closeDock(); startChapter(i); },
 });
@@ -4978,6 +4984,7 @@ header.top h1{display:flex;align-items:center;gap:9px}
 .lvbar{display:flex;align-items:center;gap:8px;margin-top:4px}.lvbar .lvn{background:#1d1a14;color:#ffd75e;border-radius:6px;padding:2px 7px;font-size:13px;white-space:nowrap}
 .lvbar .bar{flex:1;height:10px;background:#d9c99c;border-radius:6px;overflow:hidden;border:1px solid #6b5a36;min-width:60px}.lvbar .bar i{display:block;height:100%;background:linear-gradient(90deg,#e6b52c,#c8372d)}
 .lvbar small{font-size:11px;color:#6b5a36;white-space:nowrap}.sheet .lvbar{margin:4px 0 10px}
+.stcont{margin:6px 0 14px}.sttry.stnow{background:#c8372d;color:#fff;font-weight:700}.stwarn{color:#9b1c1c;font-weight:700}
 .mcont{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;margin:0 0 12px;border-radius:12px;border:2px solid #c8372d;background:#c8372d;color:#fff;font:inherit;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.3)}.mcont span{font-size:13px;opacity:.9}
 .mgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .mbtn{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:10px;text-align:left;padding:14px 12px;border-radius:12px;border:2px solid #6b5a36;background:#f1e5c4;color:#1d1a14;font:inherit;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.25);transition:transform .12s}
