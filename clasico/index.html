@@ -2265,6 +2265,8 @@ const HEROES = [
     say: { start: 'Las mil y una conquistas.', conq: '¡Otro oasis para la colección!', kill: 'Se apagó su farol.', win: 'El chala reina en el mapa.' } },
   { id: 'cirito', name: 'Cirito', title: 'el portugués volador', a: '#6fa8dc', b: '#14305a', story: 'Navegante portugués que se cansó de los barcos y se armó unas alas. Las golondrinas lo siguen a donde vaya.', fx: 'swallow', prop: 'tile',
     say: { start: 'Vuelo bajo, pego alto.', conq: '¡Aterrizaje portugués!', kill: 'Lo dejé sin alas.', win: 'Cirito vuela sobre el mundo.' } },
+  { id: 'juansito', name: 'Juansito', title: 'el cocinero del Este', a: '#e6c76a', b: '#2f4a2a', story: 'Sargento cocinero del frente oriental. Ningún ejército marcha con la panza vacía: entre guiso y guiso planea emboscadas, y su cuchillo corta tanto el pan como las fronteras.', fx: 'steam', prop: 'pot',
+    say: { start: 'Se viene un guiso de países.', conq: '¡A la olla!', kill: 'Lo dejé bien cocido.', win: 'Juansito sirve el mapa en bandeja.' } },
 ];
 const HERO = id => HEROES.find(h => h.id === id) || null;
 const heroOf = q => (!ED_CL && q && q.hero ? HERO(q.hero) : null);
@@ -2280,6 +2282,7 @@ const PROPS = {
   curl: `<svg viewBox="0 0 60 60"><path d="M4,52 L18,30 L26,40 L38,20 L56,52Z" fill="#dfe8f2" stroke="#22324f" stroke-width="1.6"/><path d="M38,20 L33,29 L38,27 L42,30Z" fill="#fff"/><path d="M30,14 a6,6 0 1 1 -6,-6 a4,4 0 1 1 -4,4" fill="none" stroke="#3a2a18" stroke-width="2.4" stroke-linecap="round"/><g fill="#fff"><circle cx="8" cy="10" r="1.6"/><circle cx="14" cy="18" r="1.2"/><circle cx="50" cy="8" r="1.6"/><circle cx="54" cy="16" r="1.1"/></g></svg>`,
   lizard: `<svg viewBox="0 0 60 60"><path d="M8,40 C14,30 24,30 30,34 C36,38 44,36 50,28 C52,25 56,26 55,29 C52,38 42,44 32,42 C24,41 18,44 12,48 C8,50 5,46 8,40Z" fill="#6fbf4a" stroke="#1d3b25" stroke-width="1.6"/><path d="M18,36 l-4,-8 M24,34 l-2,-9 M36,40 l2,8 M44,36 l5,6" stroke="#1d3b25" stroke-width="2.2" stroke-linecap="round"/><circle cx="52" cy="28" r="1.4" fill="#111"/><path d="M8,40 q-6,4 -6,10" stroke="#6fbf4a" stroke-width="3" fill="none"/></svg>`,
   lantern: `<svg viewBox="0 0 60 60"><path d="M30,4 v6" stroke="#5a3a10" stroke-width="2"/><path d="M22,12 h16 l4,8 v18 l-4,8 h-16 l-4,-8 v-18Z" fill="#d9b45a" stroke="#4a2a08" stroke-width="1.8"/><path d="M24,22 h12 v14 h-12Z" fill="#fff2b0"/><path d="M30,22 v14 M24,29 h12" stroke="#c48a1a" stroke-width="1.2"/><path d="M26,46 h8 l-1,6 h-6Z" fill="#4a2a08"/></svg>`,
+  pot: `<svg viewBox="0 0 60 60"><g fill="none" stroke="#f4f1e6" stroke-width="2.4" stroke-linecap="round" opacity=".9"><path d="M22,18 C18,13 26,10 22,4"/><path d="M30,17 C26,12 34,9 30,3"/><path d="M38,18 C34,13 42,10 38,4"/></g><path d="M10,26 H50 V30 H10Z" fill="#7a4a1e" stroke="#2a1608" stroke-width="1.6"/><path d="M12,30 H48 L45,52 Q44,56 40,56 H20 Q16,56 15,52Z" fill="#b8692e" stroke="#2a1608" stroke-width="1.8"/><path d="M12,34 H5 M48,34 H55" stroke="#2a1608" stroke-width="3" stroke-linecap="round"/><path d="M18,34 Q19,48 22,52" stroke="#e8a46a" stroke-width="2" fill="none" opacity=".8"/></svg>`,
   tile: `<svg viewBox="0 0 60 60"><rect x="6" y="6" width="48" height="48" rx="3" fill="#f2f6fb" stroke="#14305a" stroke-width="2"/><path d="M30,8 C36,20 40,24 52,30 C40,36 36,40 30,52 C24,40 20,36 8,30 C20,24 24,20 30,8Z" fill="#2f6fb7"/><circle cx="30" cy="30" r="5" fill="#f2f6fb" stroke="#14305a" stroke-width="1.6"/><path d="M14,20 q8,-6 14,0 q6,-6 14,0 q-7,1 -14,8 q-7,-7 -14,-8Z" fill="#14305a" transform="translate(0,26) scale(1,.7)"/></svg>`,
 };
 /* Partículas por héroe */
@@ -2293,6 +2296,7 @@ const FX = {
   wind: { n: 9, html: () => '<i class="fxd" style="background:rgba(255,255,255,.85);width:16px;height:2px;border-radius:2px"></i>' },
   scale: { n: 10, html: () => '<i class="fxd hex" style="background:#9bd36a"></i>' },
   star: { n: 10, html: () => '<i class="fxst">✦</i>' },
+  steam: { n: 9, html: () => '<i class="fxd" style="background:rgba(255,255,255,.75);width:12px;height:12px;filter:blur(1.5px)"></i>' },
   swallow: { n: 5, html: () => `<i class="fxsvg"><svg viewBox="0 0 20 12"><path d="M0,2 Q6,6 10,5 Q14,6 20,0 Q16,6 12,7 L14,12 L10,8 L6,12 L8,7 Q3,6 0,2Z" fill="#14305a"/></svg></i>` },
 };
 function heroFx(h, n) {
@@ -3886,7 +3890,7 @@ Object.assign(ACTS, {
   stretry() { const i = G.story.ch; clearTimeout(UI.bt); closeModal(); closeDock(); startChapter(i); },
 });
 function openStoryHero() {
-  openModal(`<h2>Elegí tu héroe</h2><p class="note">Vas a jugar toda la campaña con este héroe. Los otros siete serán tus rivales.</p>
+  openModal(`<h2>Elegí tu héroe</h2><p class="note">Vas a jugar toda la campaña con este héroe. Los demás serán tus rivales.</p>
     <div class="hgrid">${HEROES.map(h => `<button class="hsel ${UI.hp.h === h.id ? 'on' : ''}" data-act="sthero" data-h="${h.id}">${heroCard(h, 'md')}</button>`).join('')}</div>
     <div class="actions"><button class="btn alt" data-act="closemodal">Cancelar</button></div>`, true);
 }
