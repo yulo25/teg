@@ -5957,18 +5957,19 @@ const IDOLS = {
 };
 const IDOL_PH = ['¡Dame una mano, {a}!', '{a}, iluminame estos dados.', 'Desde el cielo, {a}, empujá.', '¡{a}, hacé tu magia!'];
 function idolImg(id) { if (typeof IIMG !== 'undefined') return IIMG[id] || ''; return ['san-lorenzo', 'boca', 'river', 'rosario-central', 'newells'].includes(id) ? 'idols/' + id + '.jpg' : ''; }
+const idolNorm = e => { e = String(e || ''); if (e.startsWith('club:')) e = e.slice(5); return IDOLS[e] ? e : ''; };
 function idolClubOf(i) {
   if (!G || !G.P[i]) return '';
-  const p = G.P[i]; if (p.sk && p.sk.esc) return p.sk.esc;
-  if (!NET.on && !p.bot && typeof mySkin === 'function') { const s = mySkin(); if (s && s.esc) return s.esc; }
-  return '';
+  const p = G.P[i]; let c = idolNorm(p.sk && p.sk.esc);
+  if (!c && !p.bot && (!NET.on || iAm(p.pid)) && typeof mySkin === 'function') { const s = mySkin(); c = idolNorm(s && s.esc); }
+  return c;
 }
 function idolBtnHTML() {
   const c = idolClubOf(G.cur), I = c && IDOLS[c];
   return `<button class="btn idolbtn" data-act="idolo">🙏 Pedir al cielo${I ? ' · ' + esc(I.a) : ''}</button>`;
 }
 function idolShow(club, by) {
-  const I = IDOLS[club]; if (!I) return;
+  club = idolNorm(club); const I = IDOLS[club]; if (!I) return;
   const C = typeof CLUB === 'function' ? CLUB(club) : null, img = idolImg(club);
   let ov = $('#idolov'); if (ov) ov.remove();
   ov = document.createElement('div'); ov.id = 'idolov';
