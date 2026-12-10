@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta name="build" content="20261210132444">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TEG Virtual · Clásico</title>
 <meta name="theme-color" content="#141c24">
@@ -6063,6 +6064,42 @@ function idolInvoke() {
 @keyframes ivUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#idolov *{animation-duration:.01s!important}}`;
   document.head.appendChild(st);
+})();
+
+/* ===================== Aviso de versión nueva =====================
+   La página trae su número de versión en <meta name="build">. Cada tanto (y al volver a la pestaña) se fija si la
+   publicada es otra; si cambió, muestra un aviso para recargar. Pide solo el principio del archivo, así casi no gasta datos. */
+(function () {
+  const mine = (document.querySelector('meta[name="build"]') || {}).content || '';
+  if (!mine || location.protocol === 'file:') return;
+  let shown = false, last = 0, busy = false;
+  async function check() {
+    if (shown || busy || Date.now() - last < 60000) return;
+    busy = true; last = Date.now();
+    try {
+      const r = await fetch(location.pathname + '?chk=' + Date.now(), { cache: 'no-store', headers: { Range: 'bytes=0-1500' } });
+      const head = (await r.text()).slice(0, 4000);
+      const m = head.match(/<meta name="build" content="([^"]+)"/);
+      if (m && m[1] !== mine) show(m[1]);
+    } catch (e) { } finally { busy = false; }
+  }
+  function show(v) {
+    shown = true;
+    const b = document.createElement('div'); b.id = 'updbar';
+    b.innerHTML = '<span>🔄 Hay una versión nueva</span><button type="button">Actualizar</button><i title="Más tarde">✕</i>';
+    b.querySelector('button').onclick = () => { location.replace(location.pathname + '?v=' + encodeURIComponent(v) + location.hash); };
+    b.querySelector('i').onclick = () => { b.remove(); setTimeout(() => { shown = false; }, 10 * 60000); };
+    document.body.appendChild(b);
+  }
+  const st = document.createElement('style');
+  st.textContent = `#updbar{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:9500;display:flex;align-items:center;gap:10px;
+    padding:8px 10px 8px 14px;border-radius:999px;background:#1d2a44;color:#fff4d6;font:600 14px/1.2 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45);border:1.5px solid #d9b35a;animation:updIn .4s ease-out both;max-width:94vw;width:max-content;white-space:nowrap}
+  #updbar button{border:0;border-radius:999px;padding:7px 14px;background:#e8c35c;color:#2a1d02;font:700 14px system-ui,sans-serif;cursor:pointer}
+  #updbar i{font-style:normal;opacity:.7;cursor:pointer;padding:0 4px}
+  @keyframes updIn{from{opacity:0;transform:translate(-50%,-14px)}to{opacity:1;transform:translate(-50%,0)}}`;
+  document.head.appendChild(st);
+  setTimeout(check, 20000); setInterval(check, 4 * 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
 })();
 
 /* ===================== Navegación: flecha de volver y botón «atrás» del celular ===================== */
