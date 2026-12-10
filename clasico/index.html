@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261210132444">
+<meta name="build" content="20261210160909">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TEG Virtual · Clásico</title>
 <meta name="theme-color" content="#141c24">
@@ -4043,7 +4043,7 @@ function onRoom(snap) {
     while (NET.nextSnap && guard++ < 20) {
       const s = NET.nextSnap; NET.nextSnap = null;
       try { onRoom0(s); } catch (e) {
-        console.error('onRoom', e);
+        console.error('onRoom', e); if (typeof diagSend === 'function') diagSend('onRoom', (e && (e.stack || e.message)) || e);
         if (!NET.errShown) { NET.errShown = 1; alertBox('Hubo un problema al cargar la mesa: ' + esc(e.message || e) + '. Probá recargar la página.'); }
       }
     }
@@ -4169,9 +4169,17 @@ async function createRoom() {
   rememberRoom(code); openRoom(code);
 }
 async function openRoom(code) {
+  diagNote('open', String(code));
   if (!(await fbInit())) { renderOnline('El modo en línea no está disponible.'); return; }
   code = String(code || '').toUpperCase().trim();
-  const s = await NET.fb.get(rref(code));
+  const s = await NET.fb.get(rref(code)); diagNote('got', s.exists() ? 'ok' : 'no');
+  // vigía: si a los 12 s la mesa no se ve, avisamos y queda anotado para revisarlo
+  clearTimeout(NET.watchT);
+  NET.watchT = setTimeout(() => {
+    if (NET.room !== code || !$('#game').hidden || $('#setup').querySelector('.olcode')) return;
+    diagSend('stuck', JSON.stringify({ G: !!G, scr: UI.scr, txt: ($('#setup').innerText || '').slice(0, 140) }));
+    alertBox('La mesa está tardando en cargar. Probá tocar <b>Recargar</b> (⟳) arriba. Si sigue igual, avisame: quedó anotado el problema para revisarlo.');
+  }, 12000);
   if (!s.exists()) { renderOnline('No encontré la sala <b>' + esc(code) + '</b>. Revisá el código.'); return; }
   const sm = s.val().meta || {}; let sed = sm.ed;
   // las mesas de liga viejas no tienen la marca de versión: vale la de su liga
@@ -6101,6 +6109,29 @@ function idolInvoke() {
   setTimeout(check, 20000); setInterval(check, 4 * 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
 })();
+
+/* ===================== Diagnóstico remoto =====================
+   Si algo falla en un celular, queda anotado en la cuenta del jugador (users/<uid>/diag) para poder revisarlo
+   desde otra compu. Solo errores y pasos de carga de mesa; nada personal. Máximo 25 por sesión. */
+const DIAG = { n: 0, log: [] };
+function diagNote(k, m) {
+  const e = { t: Date.now(), k: String(k).slice(0, 20), m: String(m || '').slice(0, 900) };
+  DIAG.log.push(e); if (DIAG.log.length > 60) DIAG.log.shift();
+  return e;
+}
+function diagSend(k, m) {
+  const e = diagNote(k, m);
+  try {
+    if (DIAG.n >= 25 || typeof NET === 'undefined' || !NET.user || !NET.db || !NET.fb) return;
+    DIAG.n++;
+    const b = (document.querySelector('meta[name="build"]') || {}).content || '';
+    const ctx = { ua: navigator.userAgent.slice(0, 180), b, w: innerWidth, h: innerHeight, room: NET.room || '', on: !!NET.on, ver: NET.ver || 0, steps: DIAG.log.slice(-12).map(x => x.k + ':' + x.m.slice(0, 120)) };
+    const key = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    NET.fb.set(NET.fb.ref(NET.db, 'users/' + NET.user.uid + '/diag/' + key), Object.assign(e, ctx)).catch(() => { });
+  } catch (x) { }
+}
+window.addEventListener('error', ev => diagSend('error', (ev.message || '') + ' @' + (ev.lineno || 0) + ':' + (ev.colno || 0) + (ev.error && ev.error.stack ? ' | ' + ev.error.stack : '')));
+window.addEventListener('unhandledrejection', ev => { const r = ev.reason; diagSend('reject', (r && (r.stack || r.message)) || String(r)); });
 
 /* ===================== Navegación: flecha de volver y botón «atrás» del celular ===================== */
 const NAV = { key: null, scr: 'menu', i: 0, silent: false };
