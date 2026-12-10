@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261210195332">
+<meta name="build" content="20261210202639">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TEG Virtual · Clásico</title>
 <meta name="theme-color" content="#141c24">
@@ -939,6 +939,19 @@ function hrec(ev) {
   }
   if (ev.k === 'pl' || ev.k === 'mb') { const x = T.ev.find(y => y.k === ev.k && y.c === ev.c); if (x) { x.n += ev.n; if (x.n <= 0) T.ev.splice(T.ev.indexOf(x), 1); return; } if (ev.n <= 0) return; }
   T.ev.push(ev); msRec(ev);
+  if (ev.k === 'at') (G.rpAt = G.rpAt || []).push([ev.f, ev.to, ev.q ? 1 : 0]);
+  else if (ev.k === 'ms') (G.rpAt = G.rpAt || []).push([ev.f, ev.to, 2]);
+}
+/* ===== Repetición: una foto del mapa al terminar cada turno ===== */
+function rpRec(start) {
+  if (!G || G.inSim || !G.own) return;
+  const o = G.own.map(x => x < 0 ? '-' : String.fromCharCode(48 + x)).join(''), a = G.arm.join('.');
+  const snap = { p: start ? -1 : G.cur, t: G.turnNo || 0, r: G.rmode ? (G.roundNo || 0) : (G.lapNo || 0) + 1, ph: G.rmode ? (G.rphase || 'atk') : '', o, a, x: G.rpAt || [] };
+  G.rp = G.rp || []; const L = G.rp[G.rp.length - 1];
+  if (L && L.o === o && L.a === a && !(G.rpAt || []).length && (start || L.t === snap.t)) return; // misma foto
+  snap.i = G.rpN = (G.rpN || 0) + 1; snap.i--;
+  G.rp.push(snap); G.rpAt = [];
+  if (G.rp.length > 400) G.rp.splice(0, G.rp.length - 400);
 }
 // estadísticas por jugador para los logros (no afectan el juego)
 function msRec(ev) {
@@ -999,6 +1012,7 @@ function confirmPlace() {
   return true;
 }
 function startPlay() {
+  G.rpAt = []; rpRec(true);
   G.phase = 'play'; G.cur = G.start; G.played = Array(G.n).fill(false);
   G.lapStart = G.start;
   if (G.rmode) { G.roundNo = 1; G.rphase = 'atk'; G.rstart = G.start; G.rorder = roundOrder(G.start); G.ri = 0; }
@@ -1011,6 +1025,7 @@ function startPlay() {
 function roundOrder(s) { const o = []; for (let k = 0; k < G.n; k++) { const i = (s + k) % G.n; if (G.P[i].alive) o.push(i); } return o; }
 function nextAliveFrom(i) { do { i = seatNext(i); } while (!G.P[i].alive); return i; }
 function advanceRound() {
+  rpRec(); // también cierra los turnos de incorporación
   do { G.ri++; } while (G.ri < G.rorder.length && !G.P[G.rorder[G.ri]].alive);
   if (G.ri < G.rorder.length) { G.cur = G.rorder[G.ri]; beginTurn(); return; }
   if (roundEndCheck()) return;
@@ -1253,7 +1268,7 @@ function objDone(pi) {
   return it.items.every(x => x.ok);
 }
 function CMN() { return G && G.n === 2 ? 40 : 30; } // países del objetivo común
-function win(pi, why) { if (G.winner === null) { hrec({ k: 'win', why }); G.winner = pi; G.winReason = why; G.phase = 'over'; lg('¡' + nm(pi) + ' gana la partida! ' + why + '.'); } }
+function win(pi, why) { if (G.winner === null) { rpRec(); hrec({ k: 'win', why }); G.winner = pi; G.winReason = why; G.phase = 'over'; lg('¡' + nm(pi) + ' gana la partida! ' + why + '.'); } }
 // Regla de la casa: quien cumple su objetivo gana recién cuando termina la ronda, si lo sigue cumpliendo.
 function winWhy(pi) {
   const n = cnt(pi), P = G.P[pi];
@@ -1333,6 +1348,7 @@ function claimCard() {
 }
 function endTurn() {
   if (G.pend) return false;
+  rpRec();
   checkWin(); noteClaim();
   if (G.winner !== null) return true;
   const me = G.cur;
@@ -3038,7 +3054,7 @@ function sideHTML() {
     <div class="rl" style="margin-top:6px">Meta común: ${G.mode === 'short' ? '50 países' : CMN() + ' países'}${G.mode === 'full' ? ' · objetivo secreto' : ''}.</div></div>`;
   const hv = UI.hview || 'plays';
   const logc = `<div class="card wide"><div class="hhead"><h4>${hv === 'plays' ? 'Jugada a jugada' : 'Bitácora'}</h4><div class="htabs"><button class="chip ${hv === 'plays' ? 'on' : ''}" data-act="hview" data-v="plays">Jugadas</button><button class="chip ${hv === 'log' ? 'on' : ''}" data-act="hview" data-v="log">Bitácora</button></div></div>
-    ${hv === 'plays' ? `<div class="hlist">${histHTML((G.hist || []).slice(-6).reverse())}</div><button class="btn alt" data-act="histall" style="margin-top:6px;width:100%">Ver historial completo</button>` : `<div id="log">${G.log.slice(-40).reverse().map(l => `<div>${esc(l)}</div>`).join('')}</div>`}</div>`;
+    ${hv === 'plays' ? `<div class="hlist">${histHTML((G.hist || []).slice(-6).reverse())}</div><button class="btn alt" data-act="histall" style="margin-top:6px;width:100%">Ver historial completo</button><button class="btn alt rpbtn" data-act="replay">🎞 Ver el mapa turno a turno</button>` : `<div id="log">${G.log.slice(-40).reverse().map(l => `<div>${esc(l)}</div>`).join('')}</div>`}</div>`;
   return `<div class="card wide" style="border-left:8px solid ${col.h}"><div class="turnhead">${heroOf(p) ? heroCard(heroOf(p), 'sm', p.col) : `<span class="dot" style="background:${col.h}"></span>`}<div><div class="nm" ${NET.on && p.pid && !p.bot ? `data-pid="${esc(p.pid)}"` : ''}>${esc(p.name)}${NET.on && p.pid && !p.bot ? ONLB : ''}${heroOf(p) ? `<div class="htitle">${esc(heroOf(p).title)}</div>` : ''}${p.bot ? ' <small>(bot)</small>' : ''}</div><div class="ph">${esc(tag)}${G.phase === 'play' && !G.rmode && !G.played[G.cur] ? ' · sin incorporación' : ''}</div></div></div>${sitHTML()}${pools}${atk}${acts ? `<div class="actions">${acts}</div>` : ''}</div>${roundView()}${roll}${plist}${tools}${logc}`;
 }
 function heroEvents() {
@@ -3089,7 +3105,7 @@ function showWinner() {
   openModal(`<div class="win"><div class="winseal" aria-hidden="true">${typeof logoSVG === 'function' ? logoSVG('icon') : ''}</div>${wh ? heroCard(wh, 'lg', G.P[w].col, 'victory') + `<p class="hquote">“${esc(wh.say.win)}”</p>` : ''}<h2>¡Victoria de ${pdot(G.P[w])} ${esc(G.P[w].name)}!</h2>
     <p>${esc(G.P[w].name)} ${esc(G.winReason)}.</p>
     ${G.mode === 'full' ? '<p>Objetivos secretos:</p><div class="prog">' + G.P.map(q => `<div><span>${esc(q.name)}</span><span>${esc(OBJ[q.obj].t)}</span></div>`).join('') + '</div>' : ''}
-    <div class="actions"><button class="btn alt" data-act="closemodal">Ver el tablero</button><button class="btn red" data-act="newgame">Nueva partida</button></div></div>`, true);
+    <div class="actions"><button class="btn alt" data-act="closemodal">Ver el tablero</button><button class="btn alt" data-act="replay">🎞 Repetición</button><button class="btn red" data-act="newgame">Nueva partida</button></div></div>`, true);
 }
 
 const MINI = {}, CBOX = {};
@@ -3893,12 +3909,12 @@ function storyEnd(won) {
         <p>Ganaste los ${CHAPTERS.length} capítulos de la campaña. ${esc(C.win)}</p><div class="stars big">${starHTML(3)}</div><p><b>${tot}</b> de ${CHAPTERS.length * 3} estrellas.</p>
         <div class="stfriends">${HEROES.filter(x => x.id !== h.id).map(x => heroCard(x, 'sm')).join('')}</div>
         <p class="hquote">“${esc(h.say.win)}”</p>
-        <div class="actions"><button class="btn alt" data-act="closemodal">Ver el tablero</button><button class="btn red" data-act="ststory">Volver a la campaña</button></div></div>`, true);
+        <div class="actions"><button class="btn alt" data-act="closemodal">Ver el tablero</button><button class="btn alt" data-act="replay">🎞 Repetición</button><button class="btn red" data-act="ststory">Volver a la campaña</button></div></div>`, true);
     } else {
       openModal(`<div class="win">${heroCard(h, 'lg', st.col, 'victory')}<small class="stkick">Capítulo ${i + 1} superado</small><h2>${esc(C.t)}</h2>
         <div class="stars big pop">${starHTML(stars)}</div><p>${esc(C.win)}</p><p>${esc(G.P[me].name)} ${esc(G.winReason)}.</p>
         ${first && i < CHAPTERS.length - 1 ? `<p class="stnext">Se desbloqueó el capítulo ${i + 2}: <b>${esc(CHAPTERS[i + 1].t)}</b>.</p>` : ''}
-        <div class="actions"><button class="btn alt" data-act="closemodal">Ver el tablero</button><button class="btn red" data-act="ststory">Seguir la campaña</button></div></div>`, true);
+        <div class="actions"><button class="btn alt" data-act="closemodal">Ver el tablero</button><button class="btn alt" data-act="replay">🎞 Repetición</button><button class="btn red" data-act="ststory">Seguir la campaña</button></div></div>`, true);
     }
   } else {
     const w = G.winner !== null ? G.winner : -1, wp = w >= 0 ? G.P[w] : null, wh = wp ? heroOf(wp) : HERO(G.story.boss);
@@ -3908,7 +3924,7 @@ function storyEnd(won) {
     openModal(`<div class="win">${wh ? heroCard(wh, 'lg', wp ? wp.col : null, 'victory') + `<p class="hquote">“${esc(wh.say.win)}”</p>` : ''}<small class="stkick">Capítulo ${i + 1} · derrota</small><h2>${esc(C.t)}</h2>
       <p>${why}</p><p>Podés reintentar el capítulo las veces que quieras.</p>
       ${G.mode === 'full' && wp ? `<p>Su objetivo era: <b>${esc(OBJ[wp.obj].t)}</b></p>` : ''}
-      <div class="actions"><button class="btn alt" data-act="closemodal">Ver el tablero</button><button class="btn alt" data-act="ststory">Volver a la campaña</button><button class="btn red" data-act="stretry">Reintentar</button></div></div>`, true);
+      <div class="actions"><button class="btn alt" data-act="closemodal">Ver el tablero</button><button class="btn alt" data-act="replay">🎞 Repetición</button><button class="btn alt" data-act="ststory">Volver a la campaña</button><button class="btn red" data-act="stretry">Reintentar</button></div></div>`, true);
   }
 }
 function storyCheck() { // derrota inmediata si el jugador queda eliminado
@@ -4022,10 +4038,10 @@ const roomLink = code => location.origin + location.pathname + '#sala=' + code;
 
 /* Estado compacto para la red: sin cachés y con historial recortado */
 function packG() {
-  const _h = G.hist, _l = G.log, _t = G._thr, _b = G.botPlan, _r = G.rolls;
-  G.hist = (_h || []).slice(-45); G.log = (_l || []).slice(-60); delete G._thr; delete G.botPlan; G.rolls = null;
+  const _h = G.hist, _l = G.log, _t = G._thr, _b = G.botPlan, _r = G.rolls, _rp = G.rp;
+  G.hist = (_h || []).slice(-45); G.log = (_l || []).slice(-60); delete G._thr; delete G.botPlan; G.rolls = null; delete G.rp; // la repetición viaja aparte (rooms/X/rp)
   const s = JSON.stringify(G);
-  G.hist = _h; G.log = _l; if (_t) G._thr = _t; if (_b) G.botPlan = _b; G.rolls = _r;
+  G.hist = _h; G.log = _l; if (_t) G._thr = _t; if (_b) G.botPlan = _b; G.rolls = _r; if (_rp) G.rp = _rp;
   return s;
 }
 function netPush(now) {
@@ -4040,7 +4056,12 @@ function netPush(now) {
     NET.lastSent = s; NET.ver = next; NET.inflight = (NET.inflight || 0) + 1;
     NET.fb.runTransaction(rref(room, 'ver'), cur => ((cur || 0) <= base ? next : undefined), { applyLocally: false })
       .then(r => {
-        if (r.committed) return NET.fb.update(rref(room), Object.assign({ state: s }, extra));
+        if (r.committed) {
+          // fotos nuevas de la repetición (solo las de jugadas que quedaron firmes)
+          const up = Object.assign({ state: s }, extra);
+          (G && G.rp || []).forEach(e => { if (!e.sent && e.i !== undefined) { up['rp/' + e.i] = { p: e.p, t: e.t, r: e.r, ph: e.ph, o: e.o, a: e.a, x: e.x && e.x.length ? e.x : null }; e.sent = 1; } });
+          return NET.fb.update(rref(room), up);
+        }
         if (NET.room !== room) return;
         console.warn('jugada en conflicto: se recarga la sala');
         NET.ver = 0; NET.lastSent = ''; clearTimeout(UI.bt); NET.lockUntil = 0;
@@ -6164,6 +6185,162 @@ function diagSend(k, m) {
 }
 window.addEventListener('error', ev => diagSend('error', (ev.message || '') + ' @' + (ev.lineno || 0) + ':' + (ev.colno || 0) + (ev.error && ev.error.stack ? ' | ' + ev.error.stack : '')));
 window.addEventListener('unhandledrejection', ev => { const r = ev.reason; diagSend('reject', (r && (r.stack || r.message)) || String(r)); });
+
+/* ===================== Repetición: el mapa turno a turno =====================
+   Fotos que guarda rpRec() al terminar cada turno. En línea viajan aparte, en rooms/<sala>/rp. */
+const RP = { D: [], k: 0, play: null };
+async function rpLoad() {
+  let D = (G && G.rp || []).slice();
+  if (NET.on && NET.room && NET.fb) {
+    try {
+      const v = (await NET.fb.get(rref(NET.room, 'rp'))).val();
+      const srv = v ? (Array.isArray(v) ? v.map((e, i) => e && Object.assign({ i }, e)) : Object.keys(v).map(k => Object.assign({ i: +k }, v[k]))) : [];
+      const m = new Map(); srv.filter(Boolean).forEach(e => m.set(e.i, e)); D.forEach(e => { if (e.i !== undefined && !m.has(e.i)) m.set(e.i, e); });
+      D = [...m.values()].sort((a, b) => a.i - b.i);
+    } catch (e) { }
+  }
+  return D.filter(e => e && typeof e.o === 'string');
+}
+function rpOwn(e) { return [...e.o].map(ch => ch === '-' ? -1 : ch.charCodeAt(0) - 48); }
+function rpArm(e) { return String(e.a).split('.').map(Number); }
+function rpLabel(e, k) {
+  if (e.p < 0) return '<b>Inicio</b> · así quedó el mapa después de repartir los países';
+  const P = G.P[e.p], col = P ? COLS[P.col] : null;
+  const ph = e.ph === 'inc' ? 'incorporación' : e.ph === 'atk' ? 'ataques' : '';
+  const nat = (e.x || []).length, conq = (e.x || []).filter(x => x[2] === 1).length;
+  return `<span class="rpdot" style="background:${col ? col.h : '#999'}"></span><span><b>${esc(P ? P.name : '?')}</b> · ronda ${e.r || 1}${ph ? ' · ' + ph : ''}` +
+    (nat ? ` · ${nat} ataque${nat > 1 ? 's' : ''}${conq ? `, ${conq} conquista${conq > 1 ? 's' : ''}` : ''}` : '') + '</span>';
+}
+function rpMix(hex, f) { return typeof shade === 'function' ? shade(hex, f) : hex; }
+async function openReplay() {
+  if (!G) return;
+  openModal('<div class="rpwrap"><h2>Repetición</h2><p class="note">Cargando…</p></div>', true);
+  const D = await rpLoad();
+  if (!$('#modal').classList.contains('open')) return;
+  if (!D.length) {
+    openModal(`<div class="rpwrap"><h2>Repetición</h2><p>Todavía no hay turnos para ver. La repetición se arma a medida que termina cada turno${G.rp === undefined && !NET.on ? ' (las partidas empezadas antes de esta versión no la tienen)' : ''}.</p><div class="actions"><button class="btn alt" data-act="closemodal">Cerrar</button></div></div>`, true);
+    return;
+  }
+  RP.D = D; RP.k = D.length - 1; rpStop();
+  const src = $('#map');
+  openModal(`<div class="rpwrap">
+    <div class="rphead"><h2>Repetición</h2><span class="rpcount" id="rpcount"></span></div>
+    <div class="rplab" id="rplab"></div>
+    <div class="rpmap" id="rpmapbox"></div>
+    <div class="rpctl">
+      <button class="btn alt rpb" data-act="rpfirst" aria-label="Al principio">⏮</button>
+      <button class="btn alt rpb" data-act="rpprev" aria-label="Turno anterior">◀</button>
+      <button class="btn red rpb rpplay" data-act="rpplay" id="rpplay" aria-label="Reproducir">▶</button>
+      <button class="btn alt rpb" data-act="rpnext" aria-label="Turno siguiente">▶︎▶︎</button>
+      <button class="btn alt rpb" data-act="rplast" aria-label="Al final">⏭</button>
+    </div>
+    <input type="range" id="rpslider" min="0" max="${D.length - 1}" value="${RP.k}" aria-label="Elegir turno">
+    <div class="rpchart" id="rpchart"></div>
+    <div class="actions"><button class="btn alt" data-act="rpclose">Cerrar</button></div></div>`, true);
+  const mb = $('#modal .mbox'); if (mb) mb.classList.add('rpbox');
+  // mapa: copia del tablero sin las fichas interactivas; las fichas las dibujamos nosotros
+  const svg = src.cloneNode(true); svg.id = 'rpmap'; svg.removeAttribute('aria-label');
+  svg.querySelectorAll('[id]').forEach(n => { if (n.id === 'gcells' || n.id === 'gnodes') n.id = 'rp-' + n.id; });
+  const gn = svg.querySelector('#rp-gnodes'); if (gn) gn.innerHTML = '';
+  svg.querySelectorAll('[data-act]').forEach(n => n.removeAttribute('data-act'));
+  svg.querySelectorAll('path.ov').forEach(n => n.remove());
+  svg.querySelectorAll('path.tr').forEach(n => { n.classList.remove('go'); const t = n.querySelector('title'); if (t) t.remove(); });
+  const NS = 'http://www.w3.org/2000/svg';
+  const defs = document.createElementNS(NS, 'defs');
+  defs.innerHTML = G.P.map((p, i) => `<marker id="rpm${i}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${COLS[p.col].h}" stroke="#1d1d1d" stroke-width="1"/></marker>`).join('');
+  svg.insertBefore(defs, svg.firstChild);
+  const arr = document.createElementNS(NS, 'g'); arr.setAttribute('id', 'rp-arrows'); svg.appendChild(arr);
+  const tok = document.createElementNS(NS, 'g'); tok.setAttribute('id', 'rp-tok'); svg.appendChild(tok);
+  $('#rpmapbox').appendChild(svg);
+  rpChart();
+  const sl = $('#rpslider'); sl.oninput = () => { rpStop(); rpShow(+sl.value); };
+  rpShow(RP.k);
+}
+function rpShow(k) {
+  const D = RP.D; if (!D.length) return;
+  k = Math.max(0, Math.min(D.length - 1, k)); RP.k = k;
+  const e = D[k], own = rpOwn(e), arm = rpArm(e), svg = $('#rpmap'); if (!svg) return;
+  svg.querySelectorAll('path.tr').forEach(n => {
+    const c = +n.dataset.c, o = own[c];
+    n.setAttribute('fill', o >= 0 && G.P[o] ? rpMix(COLS[G.P[o].col].h, .38) : '#efe6c9');
+  });
+  const s = (typeof tkEff === 'function' ? tkEff() : 1) * .8;
+  $('#rp-tok').innerHTML = CT.map((t, c) => {
+    const o = own[c], P = o >= 0 && G.P[o] ? COLS[G.P[o].col] : null;
+    return `<g transform="translate(${t.x},${t.y}) scale(${s.toFixed(3)})"><circle r="15" fill="${P ? P.h : '#efe6c9'}" stroke="#1d1d1d" stroke-width="2"/><text text-anchor="middle" dy="5.5" font-size="15" font-weight="700" fill="${P ? P.tx : '#6b5a3a'}">${o >= 0 ? arm[c] : ''}</text></g>`;
+  }).join('');
+  // flechas de los ataques de ese turno: llena si conquistó, punteada si no, doble si fue misil
+  const pc = e.p >= 0 && G.P[e.p] ? e.p : 0, colr = e.p >= 0 && G.P[e.p] ? COLS[G.P[e.p].col].h : '#333';
+  $('#rp-arrows').innerHTML = (e.x || []).map(([f, to, q]) => {
+    const A = CT[f], B = CT[to]; if (!A || !B) return '';
+    const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, sh = 16;
+    const x1 = A.x + ux * sh, y1 = A.y + uy * sh, x2 = B.x - ux * (sh + 4), y2 = B.y - uy * (sh + 4);
+    const mx = (x1 + x2) / 2 - uy * L * .12, my = (y1 + y2) / 2 + ux * L * .12;
+    const d = `M${x1.toFixed(1)},${y1.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`;
+    return `<path d="${d}" fill="none" stroke="#1d1d1d" stroke-width="${q === 1 ? 7 : 5}" stroke-linecap="round" opacity=".55"/>` +
+      `<path d="${d}" fill="none" stroke="${colr}" stroke-width="${q === 1 ? 4.5 : 3}" stroke-linecap="round" ${q === 1 ? '' : q === 2 ? 'stroke-dasharray="2 5"' : 'stroke-dasharray="7 6"'} marker-end="url(#rpm${pc})"/>`;
+  }).join('');
+  $('#rplab').innerHTML = rpLabel(e, k);
+  $('#rpcount').textContent = `Turno ${k + 1} de ${D.length}`;
+  const sl = $('#rpslider'); if (sl && +sl.value !== k) sl.value = k;
+  const cur = $('#rpcur'); if (cur) { const X = D.length > 1 ? k / (D.length - 1) * 1000 : 0; cur.setAttribute('x1', X); cur.setAttribute('x2', X); }
+}
+function rpChart() {
+  const D = RP.D, n = D.length, H = 160, W = 1000;
+  const counts = D.map(e => { const c = Array(G.P.length).fill(0); rpOwn(e).forEach(o => { if (o >= 0 && o < c.length) c[o]++; }); return c; });
+  const fl = counts.flat(), mx = Math.max(...fl) + 2, lo = Math.max(0, Math.min(...fl) - 2);
+  const X = i => n > 1 ? i / (n - 1) * W : 0, Y = v => H - 8 - (v - lo) / Math.max(1, mx - lo) * (H - 20);
+  const lines = G.P.map((p, i) => `<polyline fill="none" stroke="${COLS[p.col].h}" stroke-width="3.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${counts.map((c, j) => X(j).toFixed(1) + ',' + Y(c[i]).toFixed(1)).join(' ')}"/>`).join('');
+  const grid = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50].filter(v => v <= mx && v >= lo).map(v => `<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(0,0,0,.12)" vector-effect="non-scaling-stroke"/><text x="4" y="${Y(v) - 3}" font-size="11" fill="rgba(0,0,0,.45)">${v}</text>`).join('');
+  $('#rpchart').innerHTML = `<div class="rpct">Países de cada jugador</div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="rpcsvg">${grid}${lines}<line id="rpcur" x1="0" x2="0" y1="0" y2="${H}" stroke="#1d1d1d" stroke-width="2" vector-effect="non-scaling-stroke" stroke-dasharray="4 4"/></svg>
+    <div class="rpleg">${G.P.map((p, i) => `<span><i style="background:${COLS[p.col].h}"></i>${esc(p.name)} <b>${counts[n - 1][i]}</b></span>`).join('')}</div>`;
+  const sv = $('#rpchart svg');
+  sv.onclick = ev => { const r = sv.getBoundingClientRect(); rpStop(); rpShow(Math.round((ev.clientX - r.left) / r.width * (n - 1))); };
+}
+function rpStop() { clearInterval(RP.play); RP.play = null; const b = $('#rpplay'); if (b) { b.textContent = '▶'; b.setAttribute('aria-label', 'Reproducir'); } }
+function rpToggle() {
+  if (RP.play) { rpStop(); return; }
+  if (RP.k >= RP.D.length - 1) rpShow(0);
+  const b = $('#rpplay'); if (b) { b.textContent = '❚❚'; b.setAttribute('aria-label', 'Pausa'); }
+  RP.play = setInterval(() => {
+    if (!$('#rpmap')) { rpStop(); return; }
+    if (RP.k >= RP.D.length - 1) { rpStop(); return; }
+    rpShow(RP.k + 1);
+  }, 1100);
+}
+Object.assign(ACTS, {
+  replay() { openReplay(); },
+  rpplay() { rpToggle(); },
+  rpprev() { rpStop(); rpShow(RP.k - 1); },
+  rpnext() { rpStop(); rpShow(RP.k + 1); },
+  rpfirst() { rpStop(); rpShow(0); },
+  rplast() { rpStop(); rpShow(RP.D.length - 1); },
+  rpclose() { rpStop(); closeModal(); },
+});
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `
+.mbox.rpbox{width:min(96vw,980px);max-width:min(96vw,980px);box-sizing:border-box}
+.rpwrap{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;box-sizing:border-box}
+.rphead{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.rphead h2{margin:0}
+.rpcount{font-size:13px;opacity:.7;white-space:nowrap}
+.rplab{font-size:15px;min-height:22px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rpdot{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #1d1d1d}
+.rpmap{border:2px solid #6b5a3a;border-radius:8px;overflow:hidden;background:#cdb787}
+.rpmap svg{display:block;width:100%;height:auto;max-height:56vh}
+.rpmap path.tr{transition:fill .35s ease}
+.rpctl{display:flex;justify-content:center;gap:6px;flex-wrap:nowrap}
+.rpctl .rpb{min-width:0;flex:0 1 56px;min-height:44px;font-size:18px;padding:0 6px}
+.rpctl .rpplay{flex-basis:72px}
+#rpslider{width:100%;box-sizing:border-box;margin:0;accent-color:#a8322a;height:28px}
+.rpct{font-size:13px;font-weight:700;opacity:.75;margin:2px 0}
+.rpcsvg{width:100%;height:110px;display:block;background:rgba(255,255,255,.35);border-radius:6px;cursor:pointer}
+.rpleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin-top:4px}
+.rpleg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1px solid #1d1d1d}
+.rpbtn{margin-top:6px;width:100%}`;
+  document.head.appendChild(st);
+})();
 
 /* ===================== Navegación: flecha de volver y botón «atrás» del celular ===================== */
 const NAV = { key: null, scr: 'menu', i: 0, silent: false };
