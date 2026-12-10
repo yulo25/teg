@@ -4034,10 +4034,19 @@ async function claimBots() {
 
 /* Recibir el estado de la sala */
 function onRoom(snap) {
-  try { onRoom0(snap); } catch (e) {
-    console.error('onRoom', e);
-    if (!NET.errShown) { NET.errShown = 1; alertBox('Hubo un problema al cargar la mesa: ' + esc(e.message || e) + '. Probá recargar la página.'); }
-  }
+  // Firebase dispara el aviso en el acto cuando escribimos; si llega uno mientras procesamos otro, se procesa después (nunca anidado)
+  NET.nextSnap = snap; if (NET.inRoom) return;
+  NET.inRoom = true;
+  try {
+    let guard = 0;
+    while (NET.nextSnap && guard++ < 20) {
+      const s = NET.nextSnap; NET.nextSnap = null;
+      try { onRoom0(s); } catch (e) {
+        console.error('onRoom', e);
+        if (!NET.errShown) { NET.errShown = 1; alertBox('Hubo un problema al cargar la mesa: ' + esc(e.message || e) + '. Probá recargar la página.'); }
+      }
+    }
+  } finally { NET.inRoom = false; NET.nextSnap = null; }
 }
 function onRoom0(snap) {
   const R = snap.val(); if (!R) return;
@@ -4270,9 +4279,10 @@ function presSync() {
   const want = presTargets(), now = Date.now();
   for (const k of Object.keys(PRES.on)) if (want[k] !== PRES.on[k]) presDrop(k);
   for (const k of Object.keys(want)) {
-    const r = NET.fb.ref(NET.db, want[k]); NET.fb.set(r, now).catch(() => { });
-    if (!PRES.on[k] && NET.fb.onDisconnect) try { NET.fb.onDisconnect(r).remove(); } catch (e) { }
-    PRES.on[k] = want[k];
+    // se anota ANTES de escribir: Firebase avisa el cambio en el acto y onRoom volvía a llamar acá sin fin
+    const r = NET.fb.ref(NET.db, want[k]), nuevo = !PRES.on[k]; PRES.on[k] = want[k];
+    if (nuevo && NET.fb.onDisconnect) try { NET.fb.onDisconnect(r).remove(); } catch (e) { }
+    NET.fb.set(r, now).catch(() => { });
   }
   clearTimeout(PRES.hb); if (Object.keys(want).length) PRES.hb = setTimeout(presSync, 60000);
 }
