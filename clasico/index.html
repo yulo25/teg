@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261210160909">
+<meta name="build" content="20261210161452">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TEG Virtual · Clásico</title>
 <meta name="theme-color" content="#141c24">
@@ -3724,7 +3724,8 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.su === 'name') UI.su.rows[+t.dataset.i].name = t.value; });
 
-/* ===================== Modo historia: La Campaña de los Ocho ===================== */
+/* ===================== Modo historia: La Campaña de los Diez ===================== */
+const CAMP = 'La Campaña de los Diez';
 const STORY_KEY = 'teg-story-v1';
 // lv: nivel de los rivales (4 = General, 5 = Mariscal, 6 = Generalísimo); bl: nivel del jefe
 const CHAPTERS = [
@@ -3752,6 +3753,14 @@ const CHAPTERS = [
     intro: 'Misiles, cercos y ejércitos enormes. {B} juega como Mariscal y no deja nada en pie. Es la última batalla antes de que lleguen los Generalísimos.',
     win: 'Quedaste en pie sobre la tierra arrasada. Ahora vienen los de verdad.',
     tip: 'Todo junto: misiles, bloqueos y cuarto dado. Guardá misiles para defender tus países clave: un misil propio frena a los misiles rivales.' },
+  { t: 'Fuego cruzado', riv: 4, lv: 5, bl: 5, rev: { mis: 1, p3: 1 },
+    intro: 'Desde acá todos los rivales son Mariscales. {B} armó un arsenal de misiles y cobra el premio de cada tarjeta que toca. Cualquier frontera puede ser un blanco.',
+    win: 'Saliste entero del fuego cruzado. Ya jugás como un Mariscal.',
+    tip: 'Todos Mariscales: defienden mejor y atacan con cálculo. Usá los misiles para abrir fronteras y cobrá el premio de las tarjetas de tus propios países.' },
+  { t: 'El fin del mundo', riv: 5, lv: 5, bl: 6, rev: { sit: 1, blq: 1, d4: 1 },
+    intro: 'La guerra llegó hasta el último faro del sur. Cinco Mariscales y un jefe que ya juega como Generalísimo: {B}. El clima cambia cada ronda, los cercos bloquean y los ejércitos grandes tiran cuatro dados. Más allá no hay mapa.',
+    win: 'Llegaste al fin del mundo y volviste. Ahora te esperan los Generalísimos.',
+    tip: 'Cinco rivales: no te estires de golpe. Juntá ejércitos en pocas fronteras y usá los cercos para dejar al jefe sin refuerzos.' },
   { t: 'Los Generalísimos', riv: 5, lv: 6, bl: 6, rev: { sit: 1, d4: 1 },
     intro: 'Cinco rivales, todos Generalísimos. Piensan el doble que un Mariscal y no perdonan errores. {B} encabeza la mesa. El clima cambia cada ronda y los ejércitos grandes tiran cuatro dados.',
     win: 'Venciste a cinco Generalísimos. Solo queda la revancha.',
@@ -3761,7 +3770,26 @@ const CHAPTERS = [
     win: 'Ganaste la Revancha. El mapa es tuyo.',
     tip: 'Todas las reglas de La Revancha. Es la partida más difícil del juego.' },
 ];
-function storyLoad() { try { const s = localStorage.getItem(STORY_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function storyLoad() { try { const s = localStorage.getItem(STORY_KEY); return s ? storyMigrate(JSON.parse(s)) : null; } catch (e) { return null; } }
+// Campañas de antes (8 capítulos): se agregan los 2 capítulos nuevos antes de Los Generalísimos y los héroes nuevos como jefes
+const CH_NEW_AT = 6, CH_NEW_N = 2;
+function storyMigrate(st, pure) {
+  if (!st || !Array.isArray(st.ch)) return st;
+  let ch = false;
+  if (st.ch.length === CHAPTERS.length - CH_NEW_N) {
+    st.ch.splice(CH_NEW_AT, 0, ...Array.from({ length: CH_NEW_N }, () => ({ won: false, tries: 0, stars: 0 })));
+    const o = st.order || [], all = HEROES.map(h => h.id).filter(id => id !== st.hero);
+    const missing = all.filter(id => !o.includes(id)), pool = [...missing, ...o.slice(CH_NEW_AT + 1)];
+    st.order = [...o.slice(0, CH_NEW_AT), ...pool.slice(0, CH_NEW_N), ...(o[CH_NEW_AT] ? [o[CH_NEW_AT]] : []), ...pool.slice(CH_NEW_N)];
+    if (!pure) try { const g = loadSave(); if (g && g.story && g.story.ch >= CH_NEW_AT) { g.story.ch += CH_NEW_N; localStorage.setItem(SAVEKEY, JSON.stringify(g)); } } catch (e) { }
+    ch = true;
+  }
+  while (st.ch.length < CHAPTERS.length) { st.ch.push({ won: false, tries: 0, stars: 0 }); ch = true; }
+  const all = HEROES.map(h => h.id).filter(id => id !== st.hero);
+  for (const id of all) if (!(st.order || []).includes(id)) { (st.order = st.order || []).push(id); ch = true; }
+  if (ch && !pure) try { localStorage.setItem(STORY_KEY, JSON.stringify(st)); } catch (e) { }
+  return st;
+}
 function storySave(st) { try { localStorage.setItem(STORY_KEY, JSON.stringify(st)); } catch (e) { } if (typeof cloudPushStory === 'function') cloudPushStory(); }
 function storyNew(hero, col) {
   const order = HEROES.map(h => h.id).filter(id => id !== hero).sort(() => Math.random() - 0.5);
@@ -3769,7 +3797,7 @@ function storyNew(hero, col) {
   storySave(st); return st;
 }
 function bossOf(st, i) {
-  if (i < 7) return st.order[i];
+  if (i < CHAPTERS.length - 1) return st.order[i % st.order.length];
   // capítulo final: el que más veces te ganó; si no hay, el primero
   let best = st.order[0], bn = 0;
   for (const id of st.order) if ((st.nem[id] || 0) > bn) { bn = st.nem[id]; best = id; }
@@ -3785,16 +3813,16 @@ function renderStory() {
   $('#game').hidden = true; $('#hNew').hidden = true; $('#setup').hidden = false;
   if (!st) {
     $('#setup').innerHTML = `<div class="sheet story">
-      <div class="sthead"><div><h2>Modo historia</h2><p class="sub">La Campaña de los Ocho: 8 partidas, cada una con su jefe, sus reglas de La Revancha y rivales cada vez más duros. Los primeros seis capítulos son contra Generales (algunos jefes son Mariscales) y los dos últimos contra <b>Generalísimos</b>, el nivel nuevo, más difícil que Mariscal.</p></div></div>
+      <div class="sthead"><div><h2>Modo historia</h2><p class="sub">${CAMP}: ${CHAPTERS.length} partidas, cada una con su jefe, sus reglas de La Revancha y rivales cada vez más duros. Los primeros seis capítulos son contra Generales (algunos jefes son Mariscales), los dos siguientes contra Mariscales y los dos últimos contra <b>Generalísimos</b>, el nivel más difícil.</p></div></div>
       <div class="stteaser">${HEROES.map((h, k) => `<div style="--k:${k}">${heroCard(h, 'md')}</div>`).join('')}</div>
       <div class="startrow"><button class="btn red big" data-act="stnew">Elegir mi héroe y empezar</button><button class="btn alt" data-act="stback">Volver a partida libre</button></div></div>`;
     return;
   }
   const me = HERO(st.hero), stars = st.ch.reduce((s, c) => s + c.stars, 0), cur = st.ch.findIndex(c => !c.won), sv = storySaved();
   $('#setup').innerHTML = `<div class="sheet story">
-    <div class="sthead">${heroCard(me, 'md', st.col)}<div><h2>La Campaña de los Ocho</h2>
+    <div class="sthead">${heroCard(me, 'md', st.col)}<div><h2>${CAMP}</h2>
       <p class="sub">${esc(me.name)}, ${esc(me.title)}, con el ejército <b>${esc(COLS[st.col].n.toLowerCase())}</b>.</p>
-      <div class="ststat"><span class="stars big"><i class="on">★</i></span> <b>${stars}</b> de 24 estrellas · ${st.ch.filter(c => c.won).length} de 8 capítulos</div>
+      <div class="ststat"><span class="stars big"><i class="on">★</i></span> <b>${stars}</b> de ${CHAPTERS.length * 3} estrellas · ${st.ch.filter(c => c.won).length} de ${CHAPTERS.length} capítulos</div>
       ${st.done ? '<p class="stdone">¡Campaña completa! Podés volver a jugar cualquier capítulo para mejorar tus estrellas.</p>' : ''}
       <div class="mbtn"><button class="btn alt sm" data-act="streset">Empezar otra campaña</button><button class="btn alt sm" data-act="stback">Partida libre</button></div></div></div>
     ${sv ? `<button class="mcont stcont" data-act="resume"><b>▶ Continuar el capítulo ${sv.story.ch + 1}: ${esc(CHAPTERS[sv.story.ch].t)}</b><span>Seguís donde lo dejaste · turno ${sv.turnNo}</span></button>` : ''}
@@ -3815,7 +3843,7 @@ function openChapter(i) {
   const sv = storySaved(), st = storyLoad(), C = CHAPTERS[i], b = HERO(bossOf(st, i));
   const txt = esc(C.intro).replace('{B}', `<b>${esc(b.name)}, ${esc(b.title)}</b>`);
   openModal(`<div class="hcol stbrief">${heroCard(b, 'lg', null, 'enter')}<div>
-    <small class="stkick">Capítulo ${i + 1} de 8</small><h2>${esc(C.t)}</h2>
+    <small class="stkick">Capítulo ${i + 1} de ${CHAPTERS.length}</small><h2>${esc(C.t)}</h2>
     <p>${txt}</p><p class="hquote">“${esc(b.say.start)}”</p>
     <ul class="stinfo"><li><b>Rivales:</b> ${C.riv} (${LVNAME(C.lv)}${C.bl !== C.lv ? `; el jefe juega como ${LVNAME(C.bl)}` : ''})</li>
       <li><b>Reglas:</b> ${Object.keys(C.rev).length ? Object.keys(C.rev).map(k => esc(REV_RULES[k].n)).join(', ') : 'reglamento clásico'}</li>
@@ -3851,21 +3879,21 @@ function storyEnd(won) {
     const tries = st.ch[i].tries, stars = tries <= 1 ? 3 : tries === 2 ? 2 : 1;
     const first = !st.ch[i].won;
     st.ch[i].won = true; st.ch[i].stars = Math.max(st.ch[i].stars, stars);
-    const final = i === 7 && !st.done; if (i === 7) st.done = true;
+    const last = CHAPTERS.length - 1, final = i === last && !st.done; if (i === last) st.done = true;
     storySave(st);
     if (typeof progStory === 'function') try { progStory(i, stars, st); } catch (e) { }
     const h = HERO(st.hero);
     if (final) {
       const tot = st.ch.reduce((s, c) => s + c.stars, 0);
       openModal(`<div class="win stfinal">${heroCard(h, 'lg', st.col, 'victory')}<h2>¡${esc(h.name)} conquistó el mundo!</h2>
-        <p>Ganaste los ocho capítulos de la campaña. ${esc(C.win)}</p><div class="stars big">${starHTML(3)}</div><p><b>${tot}</b> de 24 estrellas.</p>
+        <p>Ganaste los ${CHAPTERS.length} capítulos de la campaña. ${esc(C.win)}</p><div class="stars big">${starHTML(3)}</div><p><b>${tot}</b> de ${CHAPTERS.length * 3} estrellas.</p>
         <div class="stfriends">${HEROES.filter(x => x.id !== h.id).map(x => heroCard(x, 'sm')).join('')}</div>
         <p class="hquote">“${esc(h.say.win)}”</p>
         <div class="actions"><button class="btn alt" data-act="closemodal">Ver el tablero</button><button class="btn red" data-act="ststory">Volver a la campaña</button></div></div>`, true);
     } else {
       openModal(`<div class="win">${heroCard(h, 'lg', st.col, 'victory')}<small class="stkick">Capítulo ${i + 1} superado</small><h2>${esc(C.t)}</h2>
         <div class="stars big pop">${starHTML(stars)}</div><p>${esc(C.win)}</p><p>${esc(G.P[me].name)} ${esc(G.winReason)}.</p>
-        ${first && i < 7 ? `<p class="stnext">Se desbloqueó el capítulo ${i + 2}: <b>${esc(CHAPTERS[i + 1].t)}</b>.</p>` : ''}
+        ${first && i < CHAPTERS.length - 1 ? `<p class="stnext">Se desbloqueó el capítulo ${i + 2}: <b>${esc(CHAPTERS[i + 1].t)}</b>.</p>` : ''}
         <div class="actions"><button class="btn alt" data-act="closemodal">Ver el tablero</button><button class="btn red" data-act="ststory">Seguir la campaña</button></div></div>`, true);
     }
   } else {
@@ -4350,7 +4378,7 @@ async function cloudPull() {
     if (typeof progLoad === 'function') { progLoad(s.prog); if (!s.prog) progSave(true); }
     NET.myLigas = Object.keys(s.leagues || {}); presSync();
     // campaña
-    const local = storyLoad(), cloud = s.story ? JSON.parse(s.story) : null, merged = mergeStory(local, cloud);
+    const local = storyLoad(), cloud = s.story ? storyMigrate(JSON.parse(s.story), true) : null, merged = mergeStory(local, cloud);
     if (merged) { try { localStorage.setItem(STORY_KEY, JSON.stringify(merged)); } catch (e) { } if (JSON.stringify(merged) !== s.story) NET.fb.set(uref('story'), JSON.stringify(merged)); }
     // partida libre guardada
     let lt = 0; try { lt = +(localStorage.getItem(SAVEKEY + '-t') || 0); } catch (e) { }
@@ -4610,7 +4638,7 @@ const SKIN = {
   m: { n: 'Marco del héroe', items: [
     { id: '', n: 'Sin marco', lv: 1 }, { id: 'bronce', n: 'Bronce', lv: 8 }, { id: 'plata', n: 'Plata', lv: 15 },
     { id: 'humo', n: 'Humo verde', lv: 19 }, { id: 'oro', n: 'Oro', lv: 24 }, { id: 'hojas', n: 'Corona de hojas', lv: 30 },
-    { id: 'leyenda', n: 'Leyenda de los Ocho', ach: 'cap8' }] },
+    { id: 'leyenda', n: 'Leyenda de los Diez', ach: 'cap8' }] },
   bg: { n: 'Fondo del mapa', items: [
     { id: '', n: 'Océano clásico', lv: 1 }, { id: 'perg', n: 'Pergamino', lv: 3 }, { id: 'noche', n: 'Noche', lv: 11 },
     { id: 'militar', n: 'Mapa militar', lv: 16 }, { id: 'fuma', n: 'Verde fumanchero', lv: 21 }] },
@@ -4621,7 +4649,7 @@ const SKIN = {
     { id: 'Mariscal de Campo', n: 'Mariscal de Campo', ach: 'mariscal' }, { id: 'Generalísimo', n: 'Generalísimo', ach: 'generalisimo' },
     { id: 'Fumanchero de Guerra', n: 'Fumanchero de Guerra', ach: 'fumanchero' }, { id: 'El de las 4:20', n: 'El de las 4:20', ach: 'cuatroveinte' },
     { id: 'Conquistador del Mundo', n: 'Conquistador del Mundo', ach: 'mundo' }, { id: 'Campeón de Liga', n: 'Campeón de Liga', ach: 'campeon' },
-    { id: 'Leyenda de los Ocho', n: 'Leyenda de los Ocho', ach: 'cap8' }] },
+    { id: 'Leyenda de los Ocho', n: 'Leyenda de los Diez', ach: 'cap8' }] },
   x: { n: 'Efecto al conquistar', items: [
     { id: '', n: 'Ninguno', lv: 1 }, { id: 'humo', n: 'Humo', lv: 4 }, { id: 'chispas', n: 'Chispas', lv: 9 },
     { id: 'hojas', n: 'Hojas', lv: 14 }, { id: 'fuego', n: 'Fuego', lv: 19 }, { id: 'confeti', n: 'Confeti', lv: 26 }] },
@@ -4654,9 +4682,9 @@ const ACH = [
   ['online', 'En red', 'Terminá una partida en línea.', 100],
   ['liga', 'Liguero', 'Terminá una partida de liga.', 100],
   ['campeon', 'Campeón de liga', 'Salí campeón de una liga.', 400],
-  ['cap4', 'Mitad de campaña', 'Ganá el capítulo 4 de la Campaña de los Ocho.', 200],
-  ['cap8', 'Leyenda de los Ocho', 'Terminá la Campaña de los Ocho.', 500],
-  ['estrellas', 'Perfeccionista', 'Conseguí 3 estrellas en los 8 capítulos.', 500],
+  ['cap4', 'Mitad de campaña', 'Ganá el capítulo 4 de la Campaña de los Diez.', 200],
+  ['cap8', 'Leyenda de los Diez', 'Terminá la Campaña de los Diez.', 500],
+  ['estrellas', 'Perfeccionista', 'Conseguí 3 estrellas en los 10 capítulos.', 500],
   ['pitada', 'Pegale una pitada', 'Tocá el botón 🌿 por primera vez.', 20],
   ['fumanchero', 'Fumanchero', 'Pegate 100 pitadas con el botón 🌿.', 200],
   ['cuatroveinte', '4:20', 'Jugá una partida a las 4:20 o a las 16:20.', 120],
@@ -4947,7 +4975,7 @@ function renderMenu() {
     <div class="mgrid">
       ${btn('mplay', '⚔️', 'Jugar', 'Partida libre contra bots o amigos en este dispositivo', 'main')}
       ${btn('mreto', '🗓️', 'Reto diario', typeof retoMenuSub === 'function' ? retoMenuSub() : 'Una situación nueva cada día')}
-      ${btn('stopen', '📜', 'Campaña', st ? 'Seguir la Campaña de los Ocho' : 'La Campaña de los Ocho: 8 capítulos')}
+      ${btn('stopen', '📜', 'Campaña', st ? 'Seguir la ' + CAMP.replace(/^La /, '') : CAMP + ': ' + CHAPTERS.length + ' capítulos')}
       ${btn('olpanel', '🌐', 'En línea', 'Salas con amigos, cada uno desde su celular')}
       ${btn('lgpanel', '🏆', 'Ligas', 'Torneo de 3 fechas con tu grupo')}
       ${btn('mach', '🎖️', 'Logros', progOn() ? Object.keys(PROG.d.ach).length + ' de ' + ACH.length + ' logros' : 'Niveles, puntos y logros')}
